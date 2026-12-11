@@ -49,7 +49,7 @@ require APP_PATH . '/views/header.php';
     <?php foreach ($daily as $d): ?><tr><td data-label="Date"><?= e(date('D, M j', strtotime($d['d']))) ?></td><td data-label="Orders" class="r num"><?= (int)$d['n'] ?></td><td data-label="Discounts" class="r num"><?= money($d['disc']) ?></td><td data-label="Net sales" class="r num"><b><?= money($d['net']) ?></b></td></tr><?php endforeach; ?></tbody></table></div><?php endif; ?>
   </section>
   <section class="panel"><div class="ph"><h2>Payments and order types</h2></div>
-    <ul class="rank"><?php foreach ($pay as $m): ?><li><span><?= e(['cash' => 'Cash', 'card' => 'Card', 'ewallet' => 'E-wallet'][$m['method']] ?? $m['method']) ?> <small class="mut"><?= (int)$m['n'] ?> orders</small></span><b class="num"><?= money($m['s']) ?></b></li><?php endforeach; ?>
+    <ul class="rank"><?php foreach ($pay as $m): ?><li><span><?= e(pay_label($m['method']) ?? $m['method']) ?> <small class="mut"><?= (int)$m['n'] ?> orders</small></span><b class="num"><?= money($m['s']) ?></b></li><?php endforeach; ?>
     <?php foreach ($typ as $t): ?><li><span><?= e(type_label($t['t'])) ?> <small class="mut"><?= (int)$t['n'] ?> orders</small></span><b class="num"><?= money($t['s']) ?></b></li><?php endforeach; ?></ul>
     <?php if (!$pay): ?><p class="empty">Nothing yet.</p><?php endif; ?>
   </section>

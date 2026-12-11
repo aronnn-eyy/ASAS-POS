@@ -1,0 +1,1 @@
+ALTER TABLE orders ADD COLUMN disc_details LONGTEXT NULL;

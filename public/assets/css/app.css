@@ -60,7 +60,7 @@ label.chk{display:flex;align-items:center;gap:8px;color:var(--ink)}label.chk inp
 .bars i{display:block;width:100%;max-width:56px;border-radius:8px 8px 3px 3px;background:var(--brand-s);min-height:4px}.bars div.today i{background:var(--brand)}.bars em{font-style:normal;font-weight:700;color:var(--ink);font-size:11px}
 .rank{list-style:none;margin:0;padding:0;display:grid;gap:10px}.rank li{display:grid;grid-template-columns:1fr auto;gap:4px 10px}.rank .meter{grid-column:1/-1;height:6px;border-radius:9px;background:var(--bg);overflow:hidden}.rank .meter i{display:block;height:100%;background:var(--amb)}
 .empty{color:var(--mut);text-align:center;padding:26px 10px}
-.modal{position:fixed;inset:0;background:rgba(8,12,22,.55);display:none;align-items:center;justify-content:center;z-index:100;padding:16px}.modal.open{display:flex}
+.modal{position:fixed;inset:0;background:rgba(8,12,22,.48);backdrop-filter:none!important;-webkit-backdrop-filter:none!important;display:none;align-items:center;justify-content:center;z-index:100;padding:16px}.modal.open{display:flex}
 .sheet{background:var(--card);border-radius:18px;width:min(580px,100%);max-height:92dvh;overflow:auto;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
 .sheet.wide{width:min(760px,100%)}.sheet-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}.sheet-f{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
 #toasts{position:fixed;top:14px;right:14px;z-index:200;display:grid;gap:8px}
@@ -794,7 +794,7 @@ body.bill-docked .cart-f .bill-foot{padding:10px 12px}
 .actrail .actpad{grid-template-columns:1fr;gap:6px;align-content:start;flex:1;min-height:0;overflow:hidden}
 .actrail .actpad .ab{min-height:44px;font-size:12px}
 .actrail .actpad .ab[hidden]{display:none!important}
-.act-nav{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px;flex:none}
+.act-nav{display:grid;grid-template-columns:1fr;gap:6px;margin-top:10px;flex:none}
 .act-nav[hidden]{display:none!important}
 .act-nav-btn{appearance:none;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:10px 6px;font:inherit;font-size:11px;font-weight:800;letter-spacing:.02em;text-transform:uppercase;cursor:pointer;touch-action:manipulation;transition:border-color .15s,background .15s,color .15s}
 .act-nav-btn:hover:not(:disabled){border-color:var(--brand);color:var(--brand);background:var(--brand-s)}
@@ -937,9 +937,6 @@ body.bill-docked .actrail .actpad .ab{min-height:38px}
 .actpad .ab[data-k=danger]{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 35%,var(--line))}
 .actpad .ab[data-k=danger] .ab-i{color:var(--bad)}
 .actpad .ab[data-k=danger]:hover{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 8%,var(--card))}
-body:not(.bill-docked) .actrail .actpad .ab:nth-child(4),
-body:not(.bill-docked) .actrail .actpad .ab:nth-child(6),
-body:not(.bill-docked) .actrail .actpad .ab:nth-child(10){margin-top:8px}
 @media (max-height:820px){.actpad .ab{min-height:50px;padding:4px}.actpad .ab .ab-i{width:19px;height:19px}}
 body.bill-docked .actrail .actpad .ab{min-height:48px}
 
@@ -1014,10 +1011,15 @@ body.bill-docked .actrail .actpad .ab .ab-i{width:26px;height:26px;padding:9px;b
 .catalog.hist-mode .chipbar{display:none}
 .catalog.hist-mode .tools .search{opacity:.45;pointer-events:none}
 .catalog.hist-mode #grid{display:block;overflow:auto;padding:4px 2px 24px}
-.hist-filters{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
-.hist-filter{appearance:none;border:1px solid var(--line);background:var(--card);color:var(--mut);border-radius:999px;padding:7px 12px;font:inherit;font-size:12px;font-weight:800;cursor:pointer;touch-action:manipulation;transition:border-color .15s,background .15s,color .15s}
+.hist-filters{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px;align-items:center}
+.hist-filter{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:34px;border:1px solid var(--line);background:var(--card);color:var(--mut);border-radius:12px;padding:7px 13px;font:inherit;font-size:12px;font-weight:800;line-height:1;cursor:pointer;touch-action:manipulation;transition:border-color .15s,background .15s,color .15s,box-shadow .15s}
 .hist-filter:hover{border-color:var(--brand);color:var(--brand)}
-.hist-filter.on{border-color:var(--brand);background:var(--brand);color:#fff}
+.hist-filter.on{border-color:var(--brand);background:var(--brand);color:#fff;box-shadow:0 2px 6px rgba(0,105,190,.16)}
+.hist-filter .hf-dot{display:inline-block;width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:#9ca3af;box-shadow:0 0 0 2px rgba(156,163,175,.14)}
+.hist-filter.hf-held .hf-dot{background:#22c55e;box-shadow:0 0 0 2px rgba(34,197,94,.16)}
+.hist-filter.hf-void .hf-dot{background:#ef4444;box-shadow:0 0 0 2px rgba(239,68,68,.16)}
+.hist-filter.hf-empty .hf-dot{background:#9ca3af;box-shadow:0 0 0 2px rgba(156,163,175,.16)}
+.hist-filter.on .hf-dot{box-shadow:0 0 0 2px rgba(255,255,255,.22)}
 .hist-list{display:flex;flex-direction:column;gap:8px}
 .hist-row{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;text-align:left;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer;font:inherit;color:var(--ink);box-shadow:var(--sh);transition:border-color .15s,transform .08s}
 .hist-row:hover{border-color:var(--brand)}
@@ -1129,3 +1131,941 @@ body.bill-docked .actrail .actpad .ab .ab-i{width:26px;height:26px;padding:9px;b
 .actbox .disc-kinds{grid-template-columns:repeat(3,minmax(0,1fr))}
 .dk.pg,.methods button.pg{border-style:dashed;color:var(--brand);background:var(--card);font-weight:800}
 .dk.pg small,.methods button.pg small{font-size:10.5px;font-weight:700;color:var(--mut);margin-left:4px}
+
+
+/* ASAS POS action tiles: keep the icon and its label together inside one display */
+.actrail .actpad .ab{
+  min-height:78px;
+  padding:5px;
+  gap:0;
+  border-radius:14px;
+  background:var(--card);
+}
+.actrail .actpad .ab .ab-face{
+  width:100%;
+  min-height:64px;
+  box-sizing:border-box;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:4px;
+  padding:5px 2px;
+  border-radius:11px;
+  background:var(--bg);
+  text-align:center;
+}
+.actrail .actpad .ab .ab-i{
+  width:25px; height:25px; padding:7px;
+  box-sizing:content-box;
+  border-radius:10px;
+  background:var(--brand-s);
+  color:var(--brand);
+  flex:none;
+}
+.actrail .actpad .ab .ab-face>span{
+  display:block; width:100%;
+  font-size:10px; font-weight:850; line-height:1.08;
+  letter-spacing:.01em; white-space:normal;
+  overflow-wrap:anywhere; text-align:center;
+}
+.actrail .actpad .ab[data-k="danger"] .ab-face{
+  background:color-mix(in srgb,var(--bad) 7%,var(--bg));
+}
+.actrail .actpad .ab[data-k="danger"] .ab-i{
+  background:color-mix(in srgb,var(--bad) 13%,var(--bg));
+  color:var(--bad);
+}
+.actrail .actpad .ab:hover .ab-face,
+.actrail .actpad .ab.sel .ab-face{background:var(--brand-s)}
+.actrail .actpad .ab[data-k="danger"]:hover .ab-face{
+  background:color-mix(in srgb,var(--bad) 11%,var(--bg));
+}
+@media (max-height:820px){
+  .actrail .actpad .ab{min-height:68px;padding:4px}
+  .actrail .actpad .ab .ab-face{min-height:58px;gap:3px;padding:4px 2px}
+  .actrail .actpad .ab .ab-i{width:22px;height:22px;padding:6px}
+  .actrail .actpad .ab .ab-face>span{font-size:9px}
+}
+
+
+/* Final action-rail sizing: uniform tiles and fixed icon boxes */
+@media (min-width:1280px){
+  .actrail .actpad{
+    grid-template-columns:minmax(0,1fr) !important;
+    grid-auto-rows:78px !important;
+    gap:6px !important;
+    align-content:start !important;
+  }
+  .actrail .actpad .ab{
+    width:100% !important;
+    height:78px !important;
+    min-height:78px !important;
+    max-height:78px !important;
+    min-width:0 !important;
+    padding:4px !important;
+    display:flex !important;
+    align-items:center !important;
+    justify-content:center !important;
+    box-sizing:border-box !important;
+    overflow:hidden !important;
+  }
+  .actrail .actpad .ab .ab-face{
+    width:100% !important;
+    height:100% !important;
+    min-height:0 !important;
+    padding:4px 2px !important;
+    gap:3px !important;
+    display:flex !important;
+    flex:1 1 auto !important;
+    align-items:center !important;
+    justify-content:center !important;
+    box-sizing:border-box !important;
+    overflow:hidden !important;
+  }
+  .actrail .actpad .ab .ab-i{
+    display:block !important;
+    width:42px !important;
+    height:42px !important;
+    min-width:42px !important;
+    min-height:42px !important;
+    max-width:42px !important;
+    max-height:42px !important;
+    padding:9px !important;
+    box-sizing:border-box !important;
+    border-radius:11px !important;
+    flex:0 0 42px !important;
+  }
+  .actrail .actpad .ab .ab-face>span{
+    display:block !important;
+    width:100% !important;
+    max-width:100% !important;
+    margin:0 !important;
+    padding:0 1px !important;
+    font-size:10px !important;
+    font-weight:800 !important;
+    line-height:11px !important;
+    letter-spacing:0 !important;
+    text-align:center !important;
+    white-space:normal !important;
+    overflow-wrap:normal !important;
+    word-break:normal !important;
+    flex:0 0 auto !important;
+  }
+}
+@media (min-width:1280px) and (max-height:820px){
+  .actrail .actpad{grid-auto-rows:68px !important}
+  .actrail .actpad .ab{
+    height:68px !important;
+    min-height:68px !important;
+    max-height:68px !important;
+  }
+  .actrail .actpad .ab .ab-i{
+    width:38px !important;
+    height:38px !important;
+    min-width:38px !important;
+    min-height:38px !important;
+    max-width:38px !important;
+    max-height:38px !important;
+    padding:8px !important;
+    flex-basis:38px !important;
+  }
+  .actrail .actpad .ab .ab-face>span{
+    font-size:9px !important;
+    line-height:10px !important;
+  }
+}
+
+
+/* Final spacing correction: action tiles stay grouped with no per-button offsets. */
+@media (min-width:1280px){
+  .actrail{
+    display:flex !important;
+    flex-direction:column !important;
+    align-items:stretch !important;
+    gap:0 !important;
+    padding:10px 6px 8px !important;
+    overflow-y:auto !important;
+    overflow-x:hidden !important;
+  }
+  .actrail .actpad{
+    display:grid !important;
+    grid-template-columns:minmax(0,1fr) !important;
+    grid-auto-rows:68px !important;
+    row-gap:6px !important;
+    align-content:start !important;
+    align-items:stretch !important;
+    flex:0 0 auto !important;
+    min-height:0 !important;
+    margin:0 !important;
+    padding:0 !important;
+    overflow:visible !important;
+  }
+  .actrail .actpad .ab{
+    width:100% !important;
+    height:68px !important;
+    min-height:68px !important;
+    max-height:68px !important;
+    margin:0 !important;
+    padding:4px !important;
+    box-sizing:border-box !important;
+    display:flex !important;
+    align-items:center !important;
+    justify-content:center !important;
+    overflow:hidden !important;
+    border-radius:13px !important;
+  }
+  .actrail .actpad .ab .ab-face{
+    width:100% !important;
+    height:100% !important;
+    min-height:0 !important;
+    flex:1 1 auto !important;
+    display:flex !important;
+    flex-direction:column !important;
+    align-items:center !important;
+    justify-content:center !important;
+    gap:3px !important;
+    margin:0 !important;
+    padding:3px 2px !important;
+    box-sizing:border-box !important;
+    overflow:hidden !important;
+  }
+  .actrail .actpad .ab .ab-i{
+    display:block !important;
+    width:36px !important;
+    height:36px !important;
+    min-width:36px !important;
+    min-height:36px !important;
+    max-width:36px !important;
+    max-height:36px !important;
+    flex:0 0 36px !important;
+    padding:7px !important;
+    box-sizing:border-box !important;
+    border-radius:10px !important;
+  }
+  .actrail .actpad .ab .ab-face>span{
+    display:block !important;
+    width:100% !important;
+    max-width:100% !important;
+    margin:0 !important;
+    padding:0 1px !important;
+    font-size:10px !important;
+    font-weight:800 !important;
+    line-height:11px !important;
+    letter-spacing:0 !important;
+    text-align:center !important;
+    white-space:normal !important;
+    overflow-wrap:normal !important;
+    word-break:normal !important;
+    flex:0 0 auto !important;
+  }
+  .actrail .act-nav{
+    display:grid !important;
+    grid-template-columns:minmax(0,1fr) !important;
+    gap:6px !important;
+    margin:8px 0 0 !important;
+    padding:0 !important;
+    flex:0 0 auto !important;
+  }
+  .actrail .act-nav[hidden]{display:none !important}
+  .actrail .act-nav-btn{
+    width:100% !important;
+    height:36px !important;
+    min-height:36px !important;
+    padding:4px 5px !important;
+    box-sizing:border-box !important;
+    line-height:1 !important;
+  }
+}
+
+/* PWD discount details modal: clear, accessible fields without blurring the register behind it */
+#discModal .sheet{width:min(480px,100%)!important;padding:24px;border-radius:18px}
+#discModal .sheet-h{margin-bottom:20px}
+#discModal .sheet-h h2{font-size:19px;font-weight:800;letter-spacing:-.2px}
+#discModal .dm-form{gap:15px}
+#discModal .dm-form label{gap:7px;color:var(--ink);font-size:13px;font-weight:750}
+#discModal .dm-form .in{min-height:48px;padding:12px 14px;border:1.5px solid var(--line);border-radius:11px;background:var(--card);color:var(--ink);font-size:15px;font-weight:500;transition:border-color .16s ease,box-shadow .16s ease}
+#discModal .dm-form .in::placeholder{color:var(--mut);opacity:.78}
+#discModal .dm-form .in:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 18%,transparent)}
+#discModal .dm-form .in:disabled{opacity:.55;cursor:not-allowed}
+#discModal .sheet-f{margin-top:20px}
+@media(max-width:600px){#discModal .sheet{width:100%!important;padding:20px}}
+
+
+/* PWD / discount details: keep the register behind the dialog completely unchanged */
+#discModal.modal {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+#discModal .sheet {
+  width: min(470px, calc(100vw - 32px)) !important;
+  padding: 26px !important;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 18px 48px rgba(15, 23, 42, .22);
+}
+#discModal .sheet-h {
+  margin-bottom: 22px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+#discModal .sheet-h h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -.25px;
+}
+#discModal .dm-form {
+  display: grid;
+  gap: 17px;
+}
+#discModal .dm-form label {
+  display: grid;
+  gap: 8px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 750;
+}
+#discModal .dm-form .in {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 50px;
+  box-sizing: border-box;
+  padding: 13px 15px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 11px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, .035);
+  transition: border-color .16s ease, box-shadow .16s ease, background .16s ease;
+}
+#discModal .dm-form .in::placeholder { color: #8993a2; opacity: 1; }
+#discModal .dm-form .in:hover { border-color: #94a3b8; }
+#discModal .dm-form .in:focus {
+  outline: none;
+  border-color: var(--brand);
+  background: var(--card);
+  box-shadow: 0 0 0 3px rgba(13, 132, 204, .16);
+}
+#discModal .sheet-f {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+#discModal .sheet-f .btn {
+  min-width: 96px;
+  min-height: 42px;
+  border-radius: 10px;
+  font-weight: 750;
+}
+@media (max-width: 560px) {
+  #discModal .sheet { padding: 20px !important; }
+  #discModal .sheet-f .btn { flex: 1; }
+}
+
+/* Multiple Senior / PWD identity records */
+#discModal .disc-multi-form{display:flex;flex-direction:column;gap:13px;max-height:min(68vh,620px);overflow:auto;padding:2px 4px 4px 0}
+#discModal .disc-count-label{display:flex;flex-direction:column;gap:7px;font-size:13px;font-weight:800;color:var(--ink)}
+#discModal #discPersonCount{max-width:130px;min-height:44px}
+#discModal .disc-person-card{display:grid;gap:10px;padding:14px;border:1px solid var(--line);border-radius:13px;background:var(--card)}
+#discModal .disc-person-head{display:flex;align-items:center;justify-content:space-between;font-size:14px}
+#discModal .disc-person-card label{display:grid;gap:6px;font-size:12px;font-weight:750;color:var(--ink)}
+#discModal .disc-person-card .in{width:100%;min-height:44px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font-size:14px}
+#discModal .disc-person-card .in:focus,#discModal #discPersonCount:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 18%,transparent)}
+#discModal .disc-remove{border:0;background:transparent;color:#c43d4d;font-weight:750;padding:5px 8px;cursor:pointer}
+#discModal .disc-form-hint{margin:0;color:var(--mut);font-size:12px}
+
+/* FINAL ACTION RAIL FIX
+   One fixed tile size for every action. The Split Bill tile is the reference:
+   every .ab outer button is the same full rail width and exactly 96px tall.
+   Keep navigation in its own bottom row. */
+@media (min-width:1280px){
+  .actrail{
+    display:flex !important;
+    flex-direction:column !important;
+    align-items:stretch !important;
+    min-height:0 !important;
+    overflow:hidden !important;
+    padding:10px 6px 8px !important;
+    gap:0 !important;
+  }
+  .actrail .actpad{
+    display:grid !important;
+    grid-template-columns:minmax(0,1fr) !important;
+    grid-auto-rows:96px !important;
+    grid-auto-flow:row !important;
+    align-content:start !important;
+    align-items:stretch !important;
+    justify-items:stretch !important;
+    row-gap:7px !important;
+    flex:1 1 auto !important;
+    min-height:0 !important;
+    margin:0 !important;
+    padding:0 !important;
+    overflow:hidden !important;
+  }
+  .actrail .actpad > .ab,
+  .actrail .actpad > .ab:nth-child(n){
+    display:flex !important;
+    box-sizing:border-box !important;
+    width:100% !important;
+    min-width:0 !important;
+    height:96px !important;
+    min-height:96px !important;
+    max-height:96px !important;
+    margin:0 !important;
+    padding:5px !important;
+    flex:none !important;
+    align-self:stretch !important;
+    justify-self:stretch !important;
+    aspect-ratio:auto !important;
+    border-radius:14px !important;
+    overflow:hidden !important;
+  }
+  .actrail .actpad > .ab[hidden]{display:none !important}
+  .actrail .actpad > .ab > .ab-face{
+    display:flex !important;
+    flex:1 1 auto !important;
+    flex-direction:column !important;
+    align-items:center !important;
+    justify-content:center !important;
+    box-sizing:border-box !important;
+    width:100% !important;
+    height:100% !important;
+    min-height:0 !important;
+    margin:0 !important;
+    padding:4px 2px !important;
+    gap:5px !important;
+    overflow:hidden !important;
+  }
+  .actrail .actpad > .ab > .ab-face > .ab-i{
+    display:block !important;
+    flex:0 0 38px !important;
+    width:38px !important;
+    height:38px !important;
+    min-width:38px !important;
+    min-height:38px !important;
+    max-width:38px !important;
+    max-height:38px !important;
+    box-sizing:border-box !important;
+    padding:7px !important;
+  }
+  .actrail .actpad > .ab > .ab-face > span{
+    display:block !important;
+    flex:0 0 auto !important;
+    width:100% !important;
+    max-width:100% !important;
+    margin:0 !important;
+    padding:0 1px !important;
+    font-size:10px !important;
+    line-height:11px !important;
+    font-weight:800 !important;
+    text-align:center !important;
+    white-space:normal !important;
+    overflow-wrap:normal !important;
+    word-break:normal !important;
+  }
+  .actrail .act-nav{
+    display:grid !important;
+    grid-template-columns:minmax(0,1fr) !important;
+    flex:0 0 auto !important;
+    margin:10px 0 0 !important;
+    gap:6px !important;
+  }
+  .actrail .act-nav[hidden]{display:none !important}
+}
+
+
+/* ASAS POS - standardized action rail (Dec 2026)
+   One consistent tile size, icon box, label rhythm and navigation placement. */
+@media (min-width:1280px){
+  .pos{grid-template-columns:272px 116px minmax(0,1fr) 392px}
+}
+@media (min-width:1500px){
+  .pos{grid-template-columns:290px 120px minmax(0,1fr) 440px}
+}
+@media (min-width:1280px){
+  .actrail{
+    display:flex !important;
+    flex-direction:column !important;
+    align-items:stretch !important;
+    gap:8px !important;
+    min-height:0 !important;
+    padding:10px 7px 9px !important;
+    overflow-x:hidden !important;
+    overflow-y:auto !important;
+    box-sizing:border-box !important;
+  }
+  .actrail .actpad{
+    display:grid !important;
+    grid-template-columns:minmax(0,1fr) !important;
+    grid-auto-rows:74px !important;
+    gap:7px !important;
+    align-content:start !important;
+    align-items:stretch !important;
+    flex:1 0 auto !important;
+    min-height:0 !important;
+    margin:0 !important;
+    padding:0 !important;
+    overflow:visible !important;
+  }
+  .actrail .actpad .ab{
+    display:flex !important;
+    width:100% !important;
+    height:74px !important;
+    min-height:74px !important;
+    max-height:74px !important;
+    min-width:0 !important;
+    margin:0 !important;
+    padding:4px !important;
+    box-sizing:border-box !important;
+    align-items:stretch !important;
+    justify-content:center !important;
+    overflow:hidden !important;
+    border:1px solid var(--line) !important;
+    border-radius:12px !important;
+    background:var(--card) !important;
+    box-shadow:none !important;
+  }
+  .actrail .actpad .ab .ab-face{
+    display:flex !important;
+    flex:1 1 auto !important;
+    flex-direction:column !important;
+    align-items:center !important;
+    justify-content:center !important;
+    gap:4px !important;
+    width:100% !important;
+    height:100% !important;
+    min-height:0 !important;
+    margin:0 !important;
+    padding:4px 2px !important;
+    box-sizing:border-box !important;
+    overflow:hidden !important;
+    border-radius:8px !important;
+    background:var(--bg) !important;
+  }
+  .actrail .actpad .ab .ab-i{
+    display:block !important;
+    flex:0 0 32px !important;
+    width:32px !important;
+    height:32px !important;
+    min-width:32px !important;
+    min-height:32px !important;
+    max-width:32px !important;
+    max-height:32px !important;
+    padding:6px !important;
+    box-sizing:border-box !important;
+    border-radius:8px !important;
+  }
+  .actrail .actpad .ab .ab-face>span{
+    display:block !important;
+    flex:0 0 auto !important;
+    width:100% !important;
+    max-width:100% !important;
+    margin:0 !important;
+    padding:0 1px !important;
+    color:var(--ink) !important;
+    font-size:9.5px !important;
+    font-weight:800 !important;
+    line-height:11px !important;
+    letter-spacing:.015em !important;
+    text-align:center !important;
+    white-space:normal !important;
+    overflow-wrap:anywhere !important;
+    word-break:normal !important;
+  }
+  .actrail .actpad .ab[data-k="danger"]{
+    border-color:color-mix(in srgb,var(--bad) 34%,var(--line)) !important;
+  }
+  .actrail .actpad .ab[data-k="danger"] .ab-face{
+    background:color-mix(in srgb,var(--bad) 6%,var(--bg)) !important;
+  }
+  .actrail .actpad .ab[data-k="danger"] .ab-i{
+    color:var(--bad) !important;
+    background:color-mix(in srgb,var(--bad) 12%,var(--bg)) !important;
+  }
+  .actrail .actpad .ab[data-k="danger"] .ab-face>span{
+    color:var(--bad) !important;
+  }
+  .actrail .actpad .ab:hover .ab-face,
+  .actrail .actpad .ab.sel .ab-face{
+    background:var(--brand-s) !important;
+  }
+  .actrail .act-nav{
+    display:grid !important;
+    grid-template-columns:minmax(0,1fr) !important;
+    gap:6px !important;
+    margin: auto 0 0 !important;
+    padding:8px 0 0 !important;
+    flex:0 0 auto !important;
+    border-top:1px solid var(--line) !important;
+  }
+  .actrail .act-nav[hidden]{display:none !important}
+  .actrail .act-nav-btn{
+    display:flex !important;
+    align-items:center !important;
+    justify-content:center !important;
+    width:100% !important;
+    height:36px !important;
+    min-height:36px !important;
+    margin:0 !important;
+    padding:4px 5px !important;
+    box-sizing:border-box !important;
+    border-radius:9px !important;
+    font-size:10px !important;
+    font-weight:800 !important;
+    line-height:1 !important;
+    letter-spacing:.03em !important;
+  }
+}
+@media (min-width:1280px) and (max-height:760px){
+  .actrail .actpad{grid-auto-rows:64px !important;gap:5px !important}
+  .actrail .actpad .ab{
+    height:64px !important;min-height:64px !important;max-height:64px !important;
+  }
+  .actrail .actpad .ab .ab-i{
+    flex-basis:28px !important;width:28px !important;height:28px !important;
+    min-width:28px !important;min-height:28px !important;
+    max-width:28px !important;max-height:28px !important;padding:5px !important;
+  }
+}
+
+/* FINAL OVERRIDE — POS action rail: prevent grid-track/button-height collisions.
+   Use a vertical flex list so each visible action occupies its own fixed row. */
+@media (min-width:1280px){
+  .pos .actrail{
+    display:flex !important;
+    flex-direction:column !important;
+    align-items:stretch !important;
+    min-width:0 !important;
+    min-height:0 !important;
+    height:100% !important;
+    overflow:hidden !important;
+    box-sizing:border-box !important;
+    gap:0 !important;
+    padding:8px 6px !important;
+  }
+  .pos .actrail .actpad{
+    display:flex !important;
+    flex:1 1 auto !important;
+    flex-direction:column !important;
+    align-items:stretch !important;
+    justify-content:flex-start !important;
+    gap:7px !important;
+    min-width:0 !important;
+    min-height:0 !important;
+    width:100% !important;
+    margin:0 !important;
+    padding:0 1px !important;
+    overflow-x:hidden !important;
+    overflow-y:hidden !important;
+    scrollbar-width:none !important;
+    -ms-overflow-style:none !important;
+    box-sizing:border-box !important;
+  }
+  .pos .actrail .actpad::-webkit-scrollbar{display:none !important;width:0 !important;height:0 !important}
+  .pos .actrail .actpad > .ab,
+  .pos .actrail .actpad > .ab:nth-child(n){
+    display:flex !important;
+    position:relative !important;
+    flex:0 0 clamp(64px, 8vh, 74px) !important;
+    width:100% !important;
+    min-width:0 !important;
+    height:clamp(64px, 8vh, 74px) !important;
+    min-height:clamp(64px, 8vh, 74px) !important;
+    max-height:clamp(64px, 8vh, 74px) !important;
+    margin:0 !important;
+    padding:4px !important;
+    box-sizing:border-box !important;
+    align-self:stretch !important;
+    overflow:hidden !important;
+    border:1px solid var(--line) !important;
+    border-radius:12px !important;
+    background:var(--card) !important;
+    box-shadow:none !important;
+  }
+  .pos .actrail .actpad > .ab[hidden]{display:none !important}
+  .pos .actrail .actpad > .ab > .ab-face{
+    display:flex !important;
+    flex:1 1 auto !important;
+    flex-direction:column !important;
+    align-items:center !important;
+    justify-content:center !important;
+    gap:3px !important;
+    width:100% !important;
+    height:100% !important;
+    min-height:0 !important;
+    margin:0 !important;
+    padding:3px 2px !important;
+    box-sizing:border-box !important;
+    overflow:hidden !important;
+    border-radius:8px !important;
+    background:var(--bg) !important;
+  }
+  .pos .actrail .actpad > .ab > .ab-face > .ab-i{
+    display:block !important;
+    flex:0 0 30px !important;
+    width:30px !important;
+    height:30px !important;
+    min-width:30px !important;
+    min-height:30px !important;
+    max-width:30px !important;
+    max-height:30px !important;
+    padding:5px !important;
+    box-sizing:border-box !important;
+  }
+  .pos .actrail .actpad > .ab > .ab-face > span{
+    display:block !important;
+    flex:0 0 auto !important;
+    width:100% !important;
+    max-width:100% !important;
+    margin:0 !important;
+    padding:0 1px !important;
+    font-size:9px !important;
+    line-height:10px !important;
+    font-weight:800 !important;
+    text-align:center !important;
+    white-space:normal !important;
+    overflow-wrap:anywhere !important;
+    word-break:normal !important;
+  }
+  .pos .actrail .actpad > .ab[data-k="danger"]{
+    border-color:color-mix(in srgb,var(--bad) 34%,var(--line)) !important;
+  }
+  .pos .actrail .actpad > .ab[data-k="danger"] .ab-face{
+    background:color-mix(in srgb,var(--bad) 6%,var(--bg)) !important;
+  }
+  .pos .actrail .actpad > .ab[data-k="danger"] .ab-i,
+  .pos .actrail .actpad > .ab[data-k="danger"] .ab-face > span{color:var(--bad) !important}
+  .pos .actrail .act-nav{
+    display:grid !important;
+    flex:0 0 auto !important;
+    grid-template-columns:minmax(0,1fr) !important;
+    gap:6px !important;
+    margin:8px 0 0 !important;
+    padding:7px 0 0 !important;
+    border-top:1px solid var(--line) !important;
+  }
+  .pos .actrail .act-nav[hidden]{display:none !important}
+  .pos .actrail .act-nav-btn{
+    display:flex !important;
+    align-items:center !important;
+    justify-content:center !important;
+    width:100% !important;
+    height:36px !important;
+    min-height:36px !important;
+    margin:0 !important;
+    padding:4px !important;
+    box-sizing:border-box !important;
+    border-radius:9px !important;
+    font-size:10px !important;
+    line-height:1 !important;
+  }
+}
+
+/* ASAS POS action rail — final: tiles share the full rail height (no empty gap under the last tile).
+   Pages are balanced in pos.js, so every page fills the rail from top to the Next/Previous buttons. */
+@media (min-width:1280px){
+  html body .pos .actrail .actpad{justify-content:stretch !important}
+  html body .pos .actrail .actpad > .ab,
+  html body .pos .actrail .actpad > .ab:nth-child(n){
+    flex:1 1 0 !important;
+    height:auto !important;
+    min-height:60px !important;
+    max-height:none !important;
+  }
+  html body .pos .actrail .actpad > .ab > .ab-face{justify-content:center !important}
+}
+/* docked (narrow) layout: 3-column grid — stretch the last tile of a page so no cell is left empty */
+body.bill-docked .actrail .actpad .ab.ab-wide{grid-column:span 2}
+body.bill-docked .actrail .actpad .ab.ab-full{grid-column:1 / -1}
+
+html body .pos .actrail .actpad > .ab[hidden],html body .actrail .actpad .ab[hidden]{display:none !important}
+
+/* Multiple payment dialog */
+.mp-add{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) auto;gap:8px;margin:12px 0}
+.mp-list{display:grid;gap:6px;margin:8px 0 12px;max-height:210px;overflow:auto}
+.mp-row{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 12px;border:1.5px solid var(--line);border-radius:11px;background:var(--card)}
+.mp-row span{flex:1;font-weight:700}
+.mp-row b{font-variant-numeric:tabular-nums}
+.mp-row .icon-btn{width:30px;height:30px;font-size:18px;line-height:1}
+
+
+/* Multiple payment — shown inside the Item section (replaces the item grid, no popup) */
+.mp-panel{flex:1;min-height:0;overflow:auto;display:flex;justify-content:center;align-items:flex-start;padding:16px 2px 24px;overscroll-behavior:contain}
+.mp-panel[hidden]{display:none}
+.mp-card{width:min(560px,100%);background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 6px 24px rgba(15,23,42,.08)}
+.catalog.mp-mode .chipbar,
+.catalog.mp-mode #grid{display:none}
+.catalog.mp-mode .tools .search{opacity:.45;pointer-events:none}
+.ab[aria-pressed=true] .ab-face{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand-s)}
+@media (max-width:600px){.mp-card{padding:16px;border-radius:14px}.mp-add{grid-template-columns:1fr 1fr}.mp-add .btn{grid-column:1 / -1}.mp-panel{padding-bottom:90px}}
+
+/* Register action rail — compact rounded tiles: icon + name sit fully inside the box */
+html body .pos .actrail .actpad{justify-content:flex-start !important}
+html body .pos .actrail .actpad > .ab,
+html body .pos .actrail .actpad > .ab:nth-child(n){
+  flex:0 0 72px !important;height:72px !important;min-height:72px !important;max-height:72px !important;
+  padding:4px !important;border-radius:14px !important;
+}
+html body .pos .actrail .actpad > .ab > .ab-face{
+  justify-content:center !important;gap:4px !important;padding:4px 3px !important;border-radius:11px !important;
+}
+html body .pos .actrail .actpad > .ab > .ab-face > .ab-i{
+  flex:0 0 26px !important;width:26px !important;height:26px !important;
+  min-width:26px !important;min-height:26px !important;max-width:26px !important;max-height:26px !important;
+  padding:0 !important;stroke-width:1.8;
+}
+html body .pos .actrail .actpad > .ab > .ab-face > span{
+  font-size:9.5px !important;line-height:1.1 !important;letter-spacing:0 !important;
+  display:-webkit-box !important;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+
+/* Multiple payment — list view (no form) */
+.mp-card .sheet-h{margin-bottom:6px}
+.mp-due{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:12px 14px;margin:6px 0 14px;border-radius:12px;background:var(--brand-s)}
+.mp-due span{font-weight:700;color:var(--mut)}
+.mp-due b{font-size:30px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.mp-head,.mp-row{display:grid;grid-template-columns:28px minmax(0,1fr) auto 34px;align-items:center;gap:10px}
+.mp-head{padding:0 8px 6px;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);border-bottom:1.5px solid var(--line)}
+.mp-head span:nth-child(3){text-align:right}
+.mp-card .mp-list{display:block;max-height:none;margin:0;overflow:visible}
+.mp-card .mp-row{padding:11px 8px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent}
+.mp-card .mp-row i{font-style:normal;font-size:12px;font-weight:800;color:var(--mut)}
+.mp-card .mp-row span{flex:none;font-weight:800}
+.mp-card .mp-row b{font-size:16px;text-align:right}
+.mp-card .mp-row .icon-btn{width:30px;height:30px;color:var(--bad)}
+.mp-card .mp-list .empty{margin:0;padding:26px 8px;text-align:center;color:var(--mut);line-height:1.5}
+.mp-sum{margin-top:14px;display:grid;gap:6px}
+.mp-sum>div{display:flex;align-items:baseline;justify-content:space-between;padding:6px 8px}
+.mp-sum span{color:var(--mut);font-weight:700}
+.mp-sum b{font-size:20px;font-variant-numeric:tabular-nums}
+.mp-sum .mp-rem{border-top:1.5px dashed var(--line);padding-top:10px}
+.mp-sum .mp-rem b{font-size:26px}
+@media (max-width:600px){.mp-due b{font-size:24px}.mp-sum .mp-rem b{font-size:22px}}
+
+/* Balance (kulang) = red, fully paid / change = green */
+.bill-sum .change.short,.bill-cash .change.short,.mp-sum .mp-rem.short b,.mp-sum .mp-rem.short span{color:var(--bad)}
+.bill-sum .change.paid,.bill-cash .change.paid,.mp-sum .mp-rem.paid b,.mp-sum .mp-rem.paid span{color:#16a34a}
+
+/* Multiple payment — fills the whole Item section (list only) */
+.mp-panel{padding:12px 2px 12px;align-items:stretch;overflow:hidden}
+.mp-card{width:100%;height:100%;max-width:none;display:flex;flex-direction:column;min-height:0;padding:22px 26px}
+.mp-card .sheet-h{flex:none;margin-bottom:14px}
+.mp-card .sheet-h h2{font-size:22px}
+.mp-head{flex:none;grid-template-columns:36px minmax(0,1fr) auto 44px;padding:0 12px 10px;font-size:12px}
+.mp-card .mp-list{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain}
+.mp-card .mp-row{grid-template-columns:36px minmax(0,1fr) auto 44px;padding:16px 12px}
+.mp-card .mp-row i{font-size:14px}
+.mp-card .mp-row span{font-size:18px}
+.mp-card .mp-row b{font-size:20px}
+.mp-card .mp-row .icon-btn{width:36px;height:36px;font-size:20px}
+.mp-card .mp-list .empty{padding:60px 12px;font-size:16px}
+.mp-sum{flex:none;margin-top:12px;padding-top:6px;border-top:1.5px solid var(--line)}
+.mp-sum b{font-size:24px}
+.mp-sum .mp-rem b{font-size:34px}
+.mp-sum span{font-size:16px}
+.mp-card .sheet-f{flex:none;margin-top:14px}
+.mp-card .sheet-f .btn{min-height:50px;font-size:16px}
+@media (max-width:600px){.mp-card{padding:16px}.mp-panel{padding-bottom:90px}}
+
+/* Balance row is clickable in Multiple payment: puts the remaining amount in the keypad field */
+.bill-sum .change.fill{cursor:pointer;border-radius:10px;padding-top:4px;padding-bottom:4px;transition:background .15s,box-shadow .15s;user-select:none}
+.bill-sum .change.fill:hover{background:rgba(220,38,38,.08)}
+.bill-sum .change.fill:active{transform:scale(.985)}
+.bill-sum .change.fill:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+
+/* Item without a photo: line icon instead of an emoji */
+.pi .pi-svg{width:46px;height:46px;fill:none;stroke:var(--brand);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+@media (max-width:600px){.pi .pi-svg{width:38px;height:38px}}
+
+/* Register status bar — under the item section (replaces the floating pop-up messages) */
+.statusbar{flex:none;display:flex;align-items:center;gap:10px;min-height:40px;margin:8px 0 10px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--mut);font-size:13.5px;font-weight:700}
+.statusbar .sb-dot{width:9px;height:9px;flex:none;border-radius:50%;background:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.16)}
+.statusbar .sb-text{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.statusbar .sb-count{flex:none;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:800;background:rgba(0,0,0,.08)}
+.statusbar.show{color:var(--ink)}
+.statusbar.show.info .sb-dot{background:var(--brand);box-shadow:0 0 0 3px var(--brand-s)}
+.statusbar.show.err{background:color-mix(in srgb,var(--bad) 10%,var(--card));border-color:color-mix(in srgb,var(--bad) 45%,var(--line));color:var(--bad)}
+.statusbar.show.err .sb-dot{background:var(--bad);box-shadow:0 0 0 3px rgba(220,38,38,.18)}
+.statusbar.show.err .sb-count{background:rgba(220,38,38,.14)}
+@media (max-width:820px){.statusbar{position:fixed;left:12px;right:12px;bottom:calc(var(--bot) + 72px + env(safe-area-inset-bottom));z-index:49;margin:0;box-shadow:var(--sh)}}
+
+/* Are you sure? — payment confirmation (Yes / No) */
+#payConfirmModal .sheet{padding:24px}
+.pc-q{margin:4px 0 16px;font-size:17px;font-weight:700;line-height:1.4}
+.pc-rows{display:grid;gap:2px;padding:6px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.pc-row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px dashed var(--line);font-size:15px}
+.pc-row:last-child{border-bottom:0}
+.pc-row span{color:var(--mut);font-weight:600}.pc-row b{font-variant-numeric:tabular-nums}
+#payConfirmModal .sheet-f .btn{min-height:46px;font-size:16px;font-weight:800}
+
+/* Status bar v2 — plain full-width footer message: square, no dot, no counter, no idle text */
+.statusbar{margin:8px -16px 0 -22px;padding:0 22px;min-height:40px;border:0;border-top:1px solid var(--line);border-radius:0;background:var(--card);box-shadow:none}
+.statusbar .sb-dot,.statusbar .sb-count{display:none !important}
+.statusbar.show.err{background:color-mix(in srgb,var(--bad) 10%,var(--card));border-top-color:color-mix(in srgb,var(--bad) 45%,var(--line))}
+@media (max-width:820px){.statusbar{position:fixed;left:0;right:0;margin:0;border-top:1px solid var(--line);border-radius:0}}
+
+/* Total bill is clickable: fills the keypad field */
+#bcTotalRow{cursor:pointer;user-select:none;transition:filter .15s,transform .1s}
+#bcTotalRow:hover{filter:brightness(1.18)}
+#bcTotalRow:active{transform:scale(.985)}
+#bcTotalRow:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+
+/* Status messages: simple centered bar; errors = red text + alert icon only (no background, no animation) */
+.statusbar{justify-content:center;gap:9px;min-height:46px;text-align:center}
+.statusbar .sb-ico{flex:none;display:none;align-items:center;justify-content:center;width:22px;height:22px}
+.statusbar .sb-ico svg{width:20px;height:20px;display:block}
+.statusbar.show .sb-ico{display:inline-flex}
+.statusbar .sb-text{flex:0 1 auto;max-width:100%;text-align:center}
+.statusbar.show{cursor:pointer;animation:none;transition:none}
+.statusbar.show .sb-text{font-size:14.5px;font-weight:700;line-height:1.3;letter-spacing:.1px}
+.statusbar.show.err,.statusbar.show.ok{background:var(--card);border-color:var(--line)}
+.statusbar.show.err .sb-text,.statusbar.show.err .sb-ico{color:var(--bad)}
+.statusbar.show.ok .sb-text,.statusbar.show.ok .sb-ico{color:var(--ok)}
+
+/* Modifier button (beside Remarks) + modifier modal + modifier lines */
+.cart-note{display:flex;gap:8px;align-items:stretch}
+.cart-note .in{flex:1;min-width:0}
+.md-btn{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:42px;padding:0 12px;font-weight:700;white-space:nowrap}
+.md-btn .i{width:16px;height:16px}
+.md-btn:disabled{opacity:.5;cursor:not-allowed}
+.line .lmod{display:block;margin-top:2px;font-size:11.5px;font-weight:700;line-height:1.25;color:var(--brand);white-space:normal;overflow-wrap:anywhere}
+.bl .bmod{grid-column:1 / -1;margin-top:3px;font-size:12px;font-weight:700;color:var(--brand)}
+.md-chips{display:grid;gap:8px}
+.md-g{display:flex;flex-wrap:wrap;gap:6px}
+.md-chips .chip{padding:7px 12px;font-size:13px}
+.md-add{display:flex;gap:8px}.md-add .in{flex:1;min-width:0}
+.md-sel{display:flex;flex-wrap:wrap;gap:6px;min-height:30px;align-items:center}
+.md-tag{display:inline-flex;align-items:center;gap:6px;padding:4px 6px 4px 10px;border-radius:999px;background:var(--brand-s);color:var(--brand-d);font-size:12.5px;font-weight:700}
+.md-tag button{border:0;background:none;color:inherit;cursor:pointer;font-size:11px;padding:0 3px;line-height:1}
+.md-none{color:var(--mut);font-size:12.5px;font-weight:600}
+
+/* Bill panel: fixed layout (nothing resizes or shifts when the Balance/Change row changes) + thin keypad input border */
+.bill-sum .change,.bill-sum .change.fill,.bill-sum .change.short,.bill-sum .change.paid{box-sizing:border-box;height:36px;min-height:36px;margin-top:2px;padding:0 14px;border-radius:10px;background:transparent;transition:none;transform:none}
+.bill-sum .change.fill{cursor:pointer}
+.bill-sum .change.fill:hover,.bill-sum .change.fill:active{background:transparent;transform:none}
+.bill-cash .in,.bill-cash .in:hover{border:1px solid var(--line);box-shadow:none;transition:none}
+.bill-cash .in:focus,.bill-cash .in:focus-visible,#bcCash:focus,#bcCash:focus-visible{outline:0!important;box-shadow:none!important;border:1px solid var(--brand)}
+
+/* ALL form fields (whole project): same thin focus border as the keypad field: 1px, no glow ring, no thick outline */
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]):focus,
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]):focus-visible,
+select:focus,select:focus-visible,textarea:focus,textarea:focus-visible,
+.in:focus,.in:focus-visible,
+#discModal .dm-form .in:focus,#discModal .disc-person-card .in:focus,#discModal #discPersonCount:focus{
+  outline:0!important;box-shadow:none!important;border-color:var(--brand)!important}
+#discModal .dm-form .in,#discModal .disc-person-card .in,#discModal #discPersonCount{border-width:1px!important;transition:none!important}
+
+/* Proceed Payment: looks disabled while no payment type is chosen, but stays clickable to show the message */
+#pay.is-off{opacity:.45;cursor:not-allowed;box-shadow:none;filter:grayscale(.2)}
+#pay.is-off:hover,#pay.is-off:active{filter:grayscale(.2);transform:none}

@@ -20,7 +20,7 @@ $flash = flash();
 <meta name="theme-color" content="#23272e">
 <title><?= e($title ?? 'ASAS POS') ?> · ASAS POS</title>
 <link rel="icon" type="image/png" href="assets/img/mark.png">
-<link rel="stylesheet" href="assets/css/app.css">
+<link rel="stylesheet" href="assets/css/app.css?v=multi-pay-20261211">
 <script nonce="<?= csp_nonce() ?>">document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light')</script>
 </head>
 <body class="<?= e($bodyClass ?? '') ?>">

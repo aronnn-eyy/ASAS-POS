@@ -44,7 +44,7 @@ require APP_PATH . '/views/header.php';
       <td data-label="Order"><b><?= e($o['order_no']) ?></b> <?= $o['status'] === 'void' ? '<span class="pill bad">Void</span>' : '' ?><br><small class="mut"><?= e(date('M j, g:i A', strtotime($o['created_at']))) ?> · <?= (int)$o['n'] ?> items</small></td>
       <td data-label="Type"><?= e(type_label($o['order_type'])) ?><?= $o['tbl'] ? ' · ' . e($o['tbl']) : '' ?></td>
       <td data-label="Cashier"><?= e($o['cashier'] ?? '-') ?></td>
-      <td data-label="Payment"><?= e(ucfirst((string)$o['method'])) ?></td>
+      <td data-label="Payment"><?= e(pay_label($o['method'])) ?></td>
       <td data-label="Total" class="r num"><b><?= money($o['total']) ?></b></td>
       <td class="acts-c"><div class="acts">
         <button class="btn sm" data-rcpt="<?= $o['id'] ?>"><?= icon('print') ?> Receipt</button>

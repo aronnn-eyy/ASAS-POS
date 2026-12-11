@@ -5,7 +5,7 @@ $id = (int)($_GET['id'] ?? 0);
 $o = q1("SELECT o.*,u.name cashier,t.name tbl FROM orders o LEFT JOIN users u ON u.id=o.user_id LEFT JOIN dining_tables t ON t.id=o.table_id WHERE o.id=?", [$id]);
 if (!$o) { http_response_code(404); exit('Order not found.'); }
 $items = qa("SELECT * FROM order_items WHERE order_id=?", [$id]);
-$m = ['cash' => 'Cash', 'card' => 'Card', 'ewallet' => 'E-wallet'];
+$m = pay_methods();
 $incl = setting('tax_inclusive', '1') === '1';
 ?><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Receipt <?= e($o['order_no']) ?></title>
@@ -27,20 +27,20 @@ body{margin:0;background:#eef0f4;font:13px/1.4 ui-monospace,SFMono-Regular,Menlo
   <div class="row"><span>Type</span><span><?= e(type_label($o['order_type'])) ?><?= $o['tbl'] ? ' · ' . e($o['tbl']) : '' ?></span></div>
   <?php if ($o['note']): ?><div class="sm">Remarks: <?= e($o['note']) ?></div><?php endif; ?><hr>
   <?php foreach ($items as $i): ?>
-    <div class="it"><div class="row"><span><?= e($i['name']) ?></span><span><?= money($i['total']) ?></span></div><div class="sm"><?= (int)$i['qty'] ?> × <?= money($i['price']) ?></div><?php $idd = round($i['price'] * $i['qty'] - $i['total'], 2); if ($idd > 0): ?><div class="sm">Item discount -<?= money($idd) ?></div><?php endif; ?></div>
+    <div class="it"><div class="row"><span><?= e($i['name']) ?></span><span><?= money($i['total']) ?></span></div><div class="sm"><?= (int)$i['qty'] ?> × <?= money($i['price']) ?></div><?php $ml = mods_list($i['mods'] ?? ''); if ($ml): ?><div class="sm">» <?= e(implode(', ', $ml)) ?></div><?php endif; ?><?php $idd = round($i['price'] * $i['qty'] - $i['total'], 2); if ($idd > 0): ?><div class="sm">Item discount -<?= money($idd) ?></div><?php endif; ?></div>
   <?php endforeach; ?><hr>
   <div class="row"><span>Subtotal</span><span><?= money($o['subtotal']) ?></span></div>
   <?php $dp = disc_presets()[$o['disc_code'] ?? ''] ?? null; $dlabel = $dp ? $dp[0] : (($o['disc_code'] ?? '') === 'gov' ? 'Government' : (($o['disc_code'] ?? '') ?: ''));
   $itemD = 0; foreach ($items as $i) $itemD += max(0, round($i['price'] * $i['qty'] - $i['total'], 2)); $billD = round($o['discount'] - $itemD, 2); ?>
   <?php if ($itemD > 0): ?><div class="row"><span>Item discount</span><span>-<?= money($itemD) ?></span></div><?php endif; ?>
   <?php if ((float)($o['vat_exempt'] ?? 0) > 0): ?><div class="row"><span><?= e(setting('tax_label', 'Tax')) ?> exemption</span><span>-<?= money($o['vat_exempt']) ?></span></div><?php endif; ?>
-  <?php if ($billD > 0): ?><div class="row"><span><?= $dlabel ? e($dlabel) . ' discount' : 'Discount' ?><?= $o['disc_type'] === 'pct' ? ' (' . (float)$o['disc_val'] . '%)' : '' ?></span><span>-<?= money($billD) ?></span></div><?php endif; ?>
+  <?php if ($billD > 0): ?><div class="row"><span><?php $plainPct = $dlabel && preg_match('/%\s*off$/i', $dlabel); ?><?= $plainPct ? e(preg_replace('/\s*off$/i', '', $dlabel)) . ' Discount' : ($dlabel ? e($dlabel) . ' discount' : 'Discount') ?><?= (!$plainPct && $o['disc_type'] === 'pct') ? ' (' . (float)$o['disc_val'] . '%)' : '' ?></span><span>-<?= money($billD) ?></span></div><?php endif; ?>
   <?php if (!$incl): ?><div class="row"><span><?= e(setting('tax_label', 'Tax')) ?> (<?= e(setting('tax_rate')) ?>%)</span><span><?= money($o['tax']) ?></span></div><?php endif; ?>
   <div class="row g"><span>TOTAL</span><span><?= money($o['total']) ?></span></div>
   <?php if ($incl): ?><div class="row sm"><span><?= e(setting('tax_label', 'Tax')) ?> included (<?= e(setting('tax_rate')) ?>%)</span><span><?= money($o['tax']) ?></span></div><?php endif; ?>
-  <?php if ($o['method']): ?><hr><div class="row"><span><?= $m[$o['method']] ?></span><span><?= money($o['paid']) ?></span></div>
+  <?php if ($o['method']): ?><hr><?php if ($o['method'] === 'multi'): foreach (pay_lines((int)$o['id']) as $pl): ?><div class="row"><span><?= e(pay_label($pl['method'])) ?></span><span><?= money($pl['amount']) ?></span></div><?php endforeach; else: ?><div class="row"><span><?= e(pay_label($o['method'])) ?></span><span><?= money($o['paid']) ?></span></div><?php endif; ?>
   <?php if ($o['change_amt'] > 0): ?><div class="row"><span>Change</span><span><?= money($o['change_amt']) ?></span></div><?php endif; endif; ?>
-  <?php if (!empty($o['disc_code'])): ?><hr><div class="sm"><b><?= e($dlabel) ?> discount</b><br>Name: <?= e($o['disc_name'] ?? '') ?: '________________' ?><br>ID No.: <?= e($o['disc_id'] ?? '') ?><br><br>Signature: ________________</div><?php endif; ?>
+  <?php if (!empty($o['disc_code']) && !empty($dp[3])): ?><hr><div class="sm"><b><?= e($dlabel) ?> discount</b><br><?php $people = json_decode((string)($o['disc_details'] ?? ''), true); if (is_array($people) && $people): foreach ($people as $idx => $person): ?><br><b>Person <?= (int)$idx + 1 ?></b><br>Name: <?= e($person['name'] ?? '') ?><br>ID No.: <?= e($person['id'] ?? '') ?><br>Address: <?= e($person['address'] ?? '') ?><br><?php endforeach; else: ?>Name: <?= e($o['disc_name'] ?? '') ?><br>ID No.: <?= e($o['disc_id'] ?? '') ?><br><?php endif; ?><br>Signature: ________________</div><?php endif; ?>
   <hr><div class="c sm"><?= nl2br(e(setting('receipt_footer'))) ?></div>
 </div>
 <button class="pb" id="pb">Print receipt</button>
