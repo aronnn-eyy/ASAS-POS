@@ -33,8 +33,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 ?><!doctype html><html lang="en" data-theme="light"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sign in · <?= e($CFG['pos_name']) ?></title>
-<link rel="icon" type="image/png" href="assets/img/mark.png">
-<link rel="stylesheet" href="assets/css/app.css">
+<link rel="icon" type="image/png" href="assets/img/mark-clear.png">
+<link rel="stylesheet" href="assets/css/app.css?v=20261212b">
 </head><body class="pin-only">
 <div class="clock-top">
   <div class="clock-card">
@@ -109,6 +109,7 @@ foreach ($board as [$ico, $nm, $cat, $sold, $left]) {
   <span class="ver"><div class="net" id="netState" data-state="online" role="status" aria-live="polite"><i aria-hidden="true"></i><b>Online</b></div><span><span class="nm"><?= e($CFG['pos_name']) ?> · </span>v<?= e($CFG['pos_version']) ?></span></span>
 </footer>
 <script src="assets/js/nocopy.js"></script>
+<script src="assets/js/lockdown.js?v=20261212b"></script>
 <script src="assets/js/stockboard.js"></script>
 <script src="assets/js/status.js"></script>
 <?php if ($mode === 'pin'): ?><script src="assets/js/pin.js"></script><?php endif; ?>

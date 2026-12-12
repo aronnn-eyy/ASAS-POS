@@ -4,12 +4,14 @@ require_login();
 $pdo = db();
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['a'] ?? '') === 'void' && can_manage()) {
     csrf_check();
+    $hasTimes = history_cols();   // before the transaction: ALTER TABLE commits implicitly
     try {
         $pdo->beginTransaction();
         $id = (int)$_POST['id'];
         $o = q1("SELECT status FROM orders WHERE id=? FOR UPDATE", [$id]);
         if (($o['status'] ?? '') === 'paid') {
-            $pdo->prepare("UPDATE orders SET status='void' WHERE id=?")->execute([$id]);
+            if ($hasTimes) $pdo->prepare("UPDATE orders SET status='void', voided_at=?, voided_by=? WHERE id=?")->execute([date('Y-m-d H:i:s'), user()['id'], $id]);
+            else $pdo->prepare("UPDATE orders SET status='void' WHERE id=?")->execute([$id]);
             $pdo->prepare("UPDATE products p JOIN order_items oi ON oi.product_id=p.id SET p.stock=p.stock+oi.qty WHERE oi.order_id=? AND p.track_stock=1")->execute([$id]);
             flash('Order voided and stock returned.');
         }
@@ -41,7 +43,7 @@ require APP_PATH . '/views/header.php';
   <div class="wrap-x"><table class="tbl stack"><thead><tr><th>Order</th><th>Type</th><th>Cashier</th><th>Payment</th><th class="r">Total</th><th></th></tr></thead><tbody>
   <?php foreach ($list as $o): ?>
     <tr>
-      <td data-label="Order"><b><?= e($o['order_no']) ?></b> <?= $o['status'] === 'void' ? '<span class="pill bad">Void</span>' : '' ?><br><small class="mut"><?= e(date('M j, g:i A', strtotime($o['created_at']))) ?> · <?= (int)$o['n'] ?> items</small></td>
+      <td data-label="Order"><b><?= e($o['order_no']) ?></b> <?= $o['status'] === 'void' ? '<span class="pill bad">Void</span>' : '' ?><?= in_array($o['status'], ['held', 'open'], true) ? '<span class="pill warn">' . ucfirst($o['status']) . '</span>' : '' ?><br><small class="mut"><?= e(date('M j, g:i A', strtotime($o['created_at']))) ?> · <?= (int)$o['n'] ?> items</small></td>
       <td data-label="Type"><?= e(type_label($o['order_type'])) ?><?= $o['tbl'] ? ' · ' . e($o['tbl']) : '' ?></td>
       <td data-label="Cashier"><?= e($o['cashier'] ?? '-') ?></td>
       <td data-label="Payment"><?= e(pay_label($o['method'])) ?></td>

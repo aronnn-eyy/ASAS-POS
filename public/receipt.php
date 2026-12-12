@@ -14,13 +14,14 @@ body{margin:0;background:#eef0f4;font:13px/1.4 ui-monospace,SFMono-Regular,Menlo
 .r{width:302px;max-width:100%;margin:12px auto;background:#fff;padding:18px 16px 22px}
 .c{text-align:center}h1{font-size:17px;margin:0 0 2px}hr{border:0;border-top:1px dashed #888;margin:9px 0}
 .row{display:flex;justify-content:space-between;gap:8px}.it{margin:3px 0}.it .row span:first-child{flex:1}.sm{color:#555;font-size:12px}
-.g{font-size:16px;font-weight:700}.v{color:#b00;font-weight:700;text-align:center;border:2px solid #b00;padding:3px;margin:6px 0}
+.g{font-size:16px;font-weight:700}.rp{text-align:center;font-weight:700;letter-spacing:.04em;border:2px dashed #111;padding:3px;margin:6px 0}.v{color:#b00;font-weight:700;text-align:center;border:2px solid #b00;padding:3px;margin:6px 0}
 .pb{display:block;margin:0 auto 14px;padding:9px 22px;border:0;border-radius:8px;background:#0678d9;color:#fff;font:600 14px system-ui,sans-serif;cursor:pointer}
 @media print{body{background:#fff}.r{margin:0;width:100%;padding:0}.pb{display:none}@page{margin:4mm}}
 </style></head><body>
 <div class="r">
   <div class="c"><h1><?= e(setting('store_name')) ?></h1><div class="sm"><?= e(setting('address')) ?><br><?= e(setting('phone')) ?></div></div><hr>
   <?php if ($o['status'] === 'void'): ?><div class="v">VOIDED</div><?php endif; ?>
+  <?php $copy = max(0, (int)($o['print_count'] ?? 0) - 1); if ($copy > 0 && $o['status'] !== 'void'): ?><div class="rp">RE-PRINT (<?= $copy ?>)</div><?php endif; ?>
   <div class="row"><span>Order</span><span><?= e($o['order_no']) ?></span></div>
   <div class="row"><span>Date</span><span><?= e(date('M j, Y g:i A', strtotime($o['created_at']))) ?></span></div>
   <div class="row"><span>Cashier</span><span><?= e($o['cashier'] ?? '-') ?></span></div>
@@ -45,4 +46,4 @@ body{margin:0;background:#eef0f4;font:13px/1.4 ui-monospace,SFMono-Regular,Menlo
 </div>
 <button class="pb" id="pb">Print receipt</button>
 <script nonce="<?= csp_nonce() ?>">document.getElementById('pb').addEventListener('click',()=>print());<?php if (isset($_GET['print'])): ?>addEventListener('load',()=>print());<?php endif; ?></script>
-</body></html>
+<script src="assets/js/lockdown.js?v=20261212b"></script></body></html>

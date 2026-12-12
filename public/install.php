@@ -36,10 +36,10 @@ if ($locked) {
     } catch (Throwable $e) { app_log($e, 'install'); $msg = $local ? $e->getMessage() : 'See storage/logs/security.log for details.'; }
 }
 ?><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Install ASAS POS</title>
-<link rel="icon" type="image/png" href="assets/img/mark.png">
+<link rel="icon" type="image/png" href="assets/img/mark-clear.png">
 <link rel="stylesheet" href="assets/css/app.css"></head><body class="auth-page"><main class="auth one">
 <div class="auth-card">
-<img class="auth-logo" src="assets/img/logo.png" alt="ASAS Development"><h1>Install ASAS POS</h1>
+<img class="auth-logo" src="assets/img/logo-clear.png" alt="ASAS Development"><h1>Install ASAS POS</h1>
 <?php if ($locked): ?>
   <div class="flash err">The installer is locked.</div><p class="mut">This site is already installed. Delete <code>public/install.php</code>. To reinstall on purpose, delete <code>storage/installed.lock</code> first.</p><a class="btn pri lg" href="login.php">Go to sign in</a>
 <?php elseif ($msg): ?><div class="flash err">Could not connect or install: <?= htmlspecialchars($msg) ?><br>Make sure Apache and MySQL are running in XAMPP and check <code>app/config.php</code>.</div><?php endif; ?>
@@ -53,4 +53,4 @@ if ($locked) {
   <p>This creates the <b><?= htmlspecialchars($CFG['db_name']) ?></b> database, tables, sample F&amp;B and retail products, and three starter accounts.</p>
   <form method="post"><input type="hidden" name="t" value="<?= htmlspecialchars($tok) ?>"><button class="btn pri lg">Create database</button></form>
 <?php endif; ?>
-</div></main></body></html>
+</div><script src="assets/js/lockdown.js?v=20261212b"></script></main></body></html>

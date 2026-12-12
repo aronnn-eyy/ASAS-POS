@@ -15,21 +15,48 @@ if(!Array.isArray(st.discPeople)||!st.discPeople.length){st.discPeople=[{name:st
 st.discPeople=st.discPeople.slice(0,20).map(p=>({name:String(p.name||''),id:String(p.id||''),address:String(p.address||'')}));
 if(st.discK!=='reg'&&!PRE[st.discK]){st.discK='reg';st.discT='amt';st.discV=0}
 let draftReady=false,draftTried=false,draftT=null,draftLast='';
-const save=()=>{localStorage.setItem('pos_state',JSON.stringify(st));draftQueue()};
+const save=()=>{localStorage.setItem('pos_state',JSON.stringify(st));draftQueue();if(typeof renderOrderNo==='function')renderOrderNo()};
 /* Temporary order file on the server (storage/drafts): the unsettled cart survives a refresh, a closed tab or cleared browser data */
-function draftState(){return{cart:st.cart.map(l=>({id:l.id,qty:l.qty,disc:l.disc||null,mods:Array.isArray(l.mods)?l.mods:[]})),type:st.type,table:st.table,discT:st.discT,discV:st.discV,discK:st.discK,discId:st.discId,discName:st.discName,discAddress:st.discAddress,discPeople:st.discPeople,note:st.note}}
+function draftState(){return{cart:st.cart.map(l=>({id:l.id,qty:l.qty,disc:l.disc||null,mods:Array.isArray(l.mods)?l.mods:[]})),type:st.type,table:st.table,discT:st.discT,discV:st.discV,discK:st.discK,discId:st.discId,discName:st.discName,discAddress:st.discAddress,discPeople:st.discPeople,note:st.note,startedAt:st.startedAt||0,orderId:st.orderId||0}}
 function draftQueue(){if(!draftReady)return;clearTimeout(draftT);draftT=setTimeout(draftFlush,600)}
 function draftFlush(){
   draftT=null;
+  if(st.cart.length>0)openSave().then(sendDraft);else sendDraft();
+}
+function sendDraft(){
   const has=st.cart.length>0,action=has?'draft_save':'draft_clear',body=has?{draft:draftState()}:{};
   const sig=action+JSON.stringify(body);if(sig===draftLast)return;draftLast=sig;
   fetch('api.php?action='+action,{method:'POST',keepalive:true,headers:{'Content-Type':'application/json','X-CSRF':S.csrf},body:JSON.stringify(body)})
-    .then(r=>{if(!r.ok)draftLast=''}).catch(()=>{draftLast=''});
+    .then(r=>{if(!r.ok)draftLast='';else if(!has&&!st.cart.length){st.orderId=0;st.orderNo='';localStorage.setItem('pos_state',JSON.stringify(st));renderOrderNo()}}).catch(()=>{draftLast=''});
+}
+/* OPEN order: the order number is created as soon as the first item is punched. The same record is updated on every change
+   (items, discount, type, remarks) and then becomes Held or Paid with the SAME order number. Calls are queued one at a time. */
+let openChain=Promise.resolve(),openSig='';
+function openSave(){
+  openChain=openChain.then(async()=>{
+    if(!st.cart.length)return;
+    const base=payload(),sig=JSON.stringify(Object.assign({},base,{order_age:0}));
+    if(sig===openSig&&st.orderId)return;
+    try{
+      const r=await fetch('api.php?action=open_save',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json','X-CSRF':S.csrf},body:JSON.stringify(Object.assign({},base,{order_id:st.orderId||0}))}).then(x=>x.json());
+      if(r&&r.ok){openSig=sig;if(+st.orderId!==+r.id||st.orderNo!==r.order_no){st.orderId=+r.id;st.orderNo=r.order_no;localStorage.setItem('pos_state',JSON.stringify(st));renderOrderNo();draftLast=''}}
+    }catch(e){}
+  });
+  return openChain;
+}
+async function openSync(){clearTimeout(draftT);draftT=null;if(st.cart.length)await openSave();else await openChain}
+function renderOrderNo(){
+  /* Always visible with a fixed size, so the panel never jumps or stretches when an order opens or closes */
+  const el=document.getElementById('bcOrderNo');if(!el)return;
+  const on=!!(st.cart.length&&st.orderNo);
+  el.classList.toggle('idle',!on);
+  el.innerHTML='<span class="bn-l">Order No.</span><b class="bn-v">'+(on?esc(st.orderNo):'—')+'</b>'+(on?'<span class="st st-open"><i class="st-dot" aria-hidden="true"></i>Open</span>':'<span class="st st-idle">No order</span>');
 }
 addEventListener('pagehide',()=>{if(draftT){clearTimeout(draftT);draftFlush()}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&draftT){clearTimeout(draftT);draftFlush()}});
 
 async function api(action,body){
+  if((action==='checkout'||action==='hold')&&body){await openSync();body=Object.assign({},body,{order_id:st.orderId||0})}
   const r=await fetch('api.php?action='+action,body?{method:'POST',headers:{'Content-Type':'application/json','X-CSRF':S.csrf},body:JSON.stringify(body)}:{});
   const j=await r.json().catch(()=>({ok:false,error:'Server error. Check that Apache and MySQL are running.'}));
   if(!j.ok){if(r.status===401)location.href='login.php';throw new Error(j.error||'Request failed')}
@@ -170,6 +197,8 @@ function renderCart(){
   if(document.activeElement!==$('#note'))$('#note').value=st.note||'';
   const dn=$('#discTypeNow');if(dn)dn.textContent=(c.pr?c.pr.label:'Regular')+(c.itemD>0?' + Item':'');
   {const on=c.itemD>0;$('#itemDiscBtn').classList.toggle('on',on);$('#itemDiscBtn').setAttribute('aria-pressed',on)}
+  // Date Ordered = when the first item went into this order
+  if(!st.cart.length)delete st.startedAt;else if(!st.startedAt)st.startedAt=Date.now();
   save();if(window.mpSync)window.mpSync();updPayBtn();
 }
 
@@ -180,7 +209,7 @@ function add(id){
   if(l)l.qty++;else st.cart.push({id:p.id,name:p.name,price:+p.price,qty:1});
   renderCart();
 }
-function reset(){st.cart=[];st.discV=0;st.note='';st.table='';if(st.discK!=='reg')st.discT='amt';st.discK='reg';st.discId='';st.discName='';st.discAddress='';st.discPeople=[{name:'',id:'',address:''}];setMethod('cash',false);renderCart();renderTop()}
+function reset(){st.orderId=0;st.orderNo='';openSig='';st.cart=[];st.discV=0;st.note='';st.table='';if(st.discK!=='reg')st.discT='amt';st.discK='reg';st.discId='';st.discName='';st.discAddress='';st.discPeople=[{name:'',id:'',address:''}];setMethod('cash',false);renderCart();renderTop()}
 
 // events
 $('#chips').addEventListener('click',e=>{if(histMode)return;const b=e.target.closest('[data-c]');if(!b)return;cat=+b.dataset.c;renderChips();renderGrid()});
@@ -266,12 +295,19 @@ $('#itemModal').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagN
 $('#discT').addEventListener('change',e=>{st.discT=e.target.value;renderCart()});
 $('#discV').addEventListener('input',e=>{st.discV=e.target.value;renderCart()});
 $('#note').addEventListener('input',e=>{st.note=e.target.value;save()});
-$('#clear').addEventListener('click',()=>{if(st.cart.length&&confirm('Clear this order?'))reset()});
+$('#clear').addEventListener('click',async()=>{
+  if(!st.cart.length)return;
+  const c=calc();
+  if(await asasConfirm({title:'Clear order',text:'Clear this order?',rows:[['Items',c.count],['Total',fmt(c.total)]],note:'All items in the register are removed.',yes:'Clear order',danger:true}))reset();
+});
 $('#cartbar').addEventListener('click',()=>$('#cart').classList.add('open'));
 $('#closeCart').addEventListener('click',()=>$('#cart').classList.remove('open'));
 
 const qi=$('#q');
-qi.addEventListener('input',()=>{if(histMode)return;q=qi.value.trim().toLowerCase();renderGrid()});
+const qPh=qi.placeholder;let histQT=null;
+qi.addEventListener('input',()=>{
+  if(histMode){histQ=qi.value.trim().slice(0,60);clearTimeout(histQT);histQT=setTimeout(()=>{if(histMode)loadHistory().catch(err=>toast(err.message,'err'))},300);return}
+  q=qi.value.trim().toLowerCase();renderGrid()});
 qi.addEventListener('keydown',e=>{
   if(histMode||e.key!=='Enter'||!q)return;
   const exact=products.find(p=>(p.barcode&&p.barcode.toLowerCase()===q)||(p.sku&&p.sku.toLowerCase()===q));
@@ -405,7 +441,8 @@ $('#methods').addEventListener('click',e=>{const b=e.target.closest('[data-m]');
 $('#cashIn').addEventListener('input',updChange);
 $('#quick').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b){$('#cashIn').value=b.dataset.v;updChange()}});
 $('#cashIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!$('#confirmPay').disabled)$('#confirmPay').click()});
-const payload=x=>Object.assign({items:st.cart.map(l=>({id:l.id,qty:l.qty,idt:l.disc?l.disc.t:'',idv:l.disc?+l.disc.v:0,mods:modsOf(l)})),order_type:st.type,table_id:st.type==='dine_in'?(st.table||null):null,disc_type:st.discT,disc_val:+st.discV||0,disc_code:st.discK==='reg'?'':st.discK,disc_id:(st.discId||'').trim(),disc_name:(st.discName||'').trim(),disc_address:(st.discAddress||'').trim(),disc_details:st.discPeople||[],note:st.note},x||{});
+const orderAge=()=>st.startedAt?Math.max(0,Math.round((Date.now()-st.startedAt)/1000)):0;
+const payload=x=>Object.assign({order_age:orderAge(),items:st.cart.map(l=>({id:l.id,qty:l.qty,idt:l.disc?l.disc.t:'',idv:l.disc?+l.disc.v:0,mods:modsOf(l)})),order_type:st.type,table_id:st.type==='dine_in'?(st.table||null):null,disc_type:st.discT,disc_val:+st.discV||0,disc_code:st.discK==='reg'?'':st.discK,disc_id:(st.discId||'').trim(),disc_name:(st.discName||'').trim(),disc_address:(st.discAddress||'').trim(),disc_details:st.discPeople||[],note:st.note},x||{});
 $('#confirmPay').addEventListener('click',async()=>{
   if(PRE[st.discK]&&PRE[st.discK].need&&(!st.discPeople?.length||st.discPeople.some(p=>!p.name.trim()||!p.id.trim()))){toast('Complete the name and ID number for every Senior / PWD person.','err');return}
   const b=$('#confirmPay');b.disabled=true;
@@ -474,25 +511,46 @@ $('#hold').addEventListener('click',async()=>{
   if(st.discK!=='reg'&&(!st.discPeople?.length||st.discPeople.some(p=>!p.name.trim()||!p.id.trim()))){toast('Complete the name and ID number for every Senior / PWD person.','err');return}
   try{await api('hold',payload());toast('Order put on hold');reset();$('#cart').classList.remove('open');heldCount()}catch(err){toast(err.message,'err')}
 });
-$('#heldBtn').addEventListener('click',async()=>{
-  const list=await heldCount();
-  $('#heldList').innerHTML=list.length?list.map(h=>`<div class="held-item"><div><b>${esc(h.order_no)}</b><br><span class="mut">${TYPES[h.order_type]||''}${h.tbl?' · '+esc(h.tbl):''} · ${h.n} item${h.n==1?'':'s'} · ${fmt(h.total)}</span></div><div style="display:flex;gap:6px"><button class="btn sm danger" data-del="${h.id}">Discard</button><button class="btn sm pri" data-res="${h.id}">Resume</button></div></div>`).join(''):'<p class="empty">No held orders.</p>';
-  openModal('heldModal');
-});
-$('#heldList').addEventListener('click',async e=>{
-  const d=e.target.closest('[data-del]'),r=e.target.closest('[data-res]');
+/* Multiple customers: park the current order on hold (keeps items, discount, remarks) and start a blank one */
+async function holdCurrent(){
+  if(st.discK!=='reg'&&(!st.discPeople?.length||st.discPeople.some(p=>!p.name.trim()||!p.id.trim()))){toast('Complete the name and ID number for every Senior / PWD person.','err');return false}
+  await api('hold',payload());return true;
+}
+$('#newOrderBtn').addEventListener('click',async()=>{
+  if(histMode){await toggleHistory();syncTake()}
+  if(!st.cart.length){toast('This is already a new order');qi.focus();return}
   try{
-    if(d){if(!confirm('Discard this held order?'))return;await api('delete_held',{id:+d.dataset.del});$('#heldBtn').click();return}
-    if(r){
-      if(st.cart.length&&!confirm('Replace the current order with this held order?'))return;
-      const x=await api('resume&id='+r.dataset.res);
-      st.cart=[];x.items.forEach(i=>{const p=products.find(p=>p.id==i.id);if(p){const l={id:p.id,name:p.name,price:+p.price,qty:+i.qty,mods:parseMods(i.mods)},dd=round(+i.price*+i.qty-+i.total);if(dd>0)l.disc={t:'amt',v:dd};st.cart.push(l)}});
-      st.type=allowed.includes(x.order.order_type)?x.order.order_type:allowed[0];st.table=x.order.table_id||'';st.discT=x.order.disc_type;st.discV=+x.order.disc_val||0;st.note=x.order.note||'';
-      st.discK=x.order.disc_code&&PRE[x.order.disc_code]?x.order.disc_code:'reg';st.discId=x.order.disc_id||'';st.discName=x.order.disc_name||'';st.discAddress=x.order.disc_address||'';try{st.discPeople=JSON.parse(x.order.disc_details||'[]')}catch(e){st.discPeople=[]}if(!st.discPeople.length)st.discPeople=[{name:st.discName,id:st.discId,address:st.discAddress}];
-      closeModals();renderTop();renderCart();heldCount();
-    }
+    if(!await holdCurrent())return;
+    reset();$('#cart').classList.remove('open');heldCount();
+    toast('Order put on hold. New order started.');qi.focus();
   }catch(err){toast(err.message,'err')}
 });
+/* Held: opens Transaction History on the Open / Hold list. Each held order has Open (resume it in the register) and Void transaction. */
+async function showHeldInHistory(){
+  histFilter='held';histRepOpen=null;
+  try{
+    if(!histMode){await toggleHistory()}
+    else await loadHistory();
+    syncTake();
+  }catch(err){toast(err.message,'err')}
+}
+$('#heldBtn').addEventListener('click',showHeldInHistory);
+
+/* Open a held order in the register (the current order, if any, is put on hold first) */
+async function openHeld(id){
+  try{
+    if(st.cart.length)await api('hold',payload());   // current order is put on hold automatically (no question asked)
+    const x=await api('resume&id='+id);
+    if(histMode){await toggleHistory();syncTake()}
+    st.orderId=+x.order.id||0;st.orderNo=x.order.order_no||'';openSig='';
+    st.cart=[];x.items.forEach(i=>{const p=products.find(p=>p.id==i.id);if(p){const l={id:p.id,name:p.name,price:+p.price,qty:+i.qty,mods:parseMods(i.mods)},dd=round(+i.price*+i.qty-+i.total);if(dd>0)l.disc={t:'amt',v:dd};st.cart.push(l)}});
+    st.type=allowed.includes(x.order.order_type)?x.order.order_type:allowed[0];st.table=x.order.table_id||'';st.discT=x.order.disc_type;st.discV=+x.order.disc_val||0;st.note=x.order.note||'';
+    st.discK=x.order.disc_code&&PRE[x.order.disc_code]?x.order.disc_code:'reg';st.discId=x.order.disc_id||'';st.discName=x.order.disc_name||'';st.discAddress=x.order.disc_address||'';try{st.discPeople=JSON.parse(x.order.disc_details||'[]')}catch(e){st.discPeople=[]}if(!st.discPeople.length)st.discPeople=[{name:st.discName,id:st.discId,address:st.discAddress}];
+    st.startedAt=Date.now()-Math.max(0,+x.order.age||0)*1000;
+    closeModals();renderTop();renderCart();heldCount();
+    toast('Held order opened');
+  }catch(err){toast(err.message,'err')}
+}
 
 async function draftRestore(){
   try{
@@ -518,6 +576,7 @@ async function draftRestore(){
           st.discId=String(d.discId||'');st.discName=String(d.discName||'');st.discAddress=String(d.discAddress||'');
           st.discPeople=(Array.isArray(d.discPeople)&&d.discPeople.length?d.discPeople:[{name:'',id:'',address:''}]).slice(0,20).map(p=>({name:String(p.name||''),id:String(p.id||''),address:String(p.address||'')}));
           st.note=String(d.note||'');
+          if(+d.startedAt>0)st.startedAt=+d.startedAt;
           renderTop();renderCart();
           toast('Unsettled order restored','ok');
         }
@@ -538,17 +597,67 @@ loadProducts();heldCount();
 
 /* Transaction History: filters + list; select row → items in sidebar + receipt */
 let histMode=false,histOrders=[],histSelected=null,histFilter='all';
+let histView=(()=>{try{return localStorage.getItem('pos_hist_view')==='details'?'details':'tiles'}catch(e){return'tiles'}})();
+let histRange='all',histFrom='',histTo='',histMethod='',histSum=null,histReq=0,histQ='';
+let histRep=null,histRepOpen=null;
+const REPS=[['summary','Sales'],['pay','Payments'],['types','Order types'],['items','Ordered items'],['cats','Categories'],['hours','Peak hours']].concat(S.canExport?[['cashiers','Cashiers']]:[]);
+const HIST_RANGES=[['all','All dates'],['today','Today'],['yesterday','Yesterday'],['7d','Last 7 days'],['month','This month'],['custom','Pick dates']];
+// "2026-12-11 20:55:00" -> "Dec 11, 2026, 8:55 PM"
+const histWhen=v=>{const d=new Date(String(v||'').replace(' ','T'));return isNaN(d)?'':d.toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})};
+const histShort=v=>{const d=new Date(String(v||'').replace(' ','T'));return isNaN(d)?'':d.toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})};
+const histPay=o=>!o.method?'':o.method==='multi'&&(o.payments||[]).length?o.payments.map(p=>PM[p.method]||p.method).join(' + '):(PM[o.method]||o.method);
+const histQuery=()=>new URLSearchParams({filter:histFilter,range:histRange,from:histFrom,to:histTo,method:histMethod,q:histQ}).toString();
+function histToolbar(){
+  const opt=(v,l,cur)=>`<option value="${esc(v)}"${v===cur?' selected':''}>${esc(l)}</option>`;
+  const dates=histRange==='custom'?`<input type="date" class="in" data-hc="from" value="${esc(histFrom)}" aria-label="From date"><span class="mut">to</span><input type="date" class="in" data-hc="to" value="${esc(histTo)}" aria-label="To date">`:'';
+  const vw=`<span class="hist-view" role="group" aria-label="View"><button type="button" data-hv="tiles" class="${histView==='tiles'?'on':''}" aria-pressed="${histView==='tiles'}" title="Tile view"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Tiles</button><button type="button" data-hv="details" class="${histView==='details'?'on':''}" aria-pressed="${histView==='details'}" title="Details view (compact table)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Details</button></span>`;
+  return `<div class="hist-tools"><select class="in" data-hc="range" aria-label="Date range">${HIST_RANGES.map(r=>opt(r[0],r[1],histRange)).join('')}</select>${dates}<select class="in" data-hc="method" aria-label="Payment method">${opt('','All payments',histMethod)}${Object.entries(PM).map(([k,l])=>opt(k,l,histMethod)).join('')}</select>${vw}</div>`;
+}
+function repView(key){
+  const r=histRep,def=REPS.find(x=>x[0]===key),title=def?def[1]:'Report';
+  const head='';
+  if(!r)return head+'<p class="empty">Loading…</p>';
+  if(!r.sum||!r.sum.n)return head+'<p class="empty">No paid sales for this filter.</p>';
+  const m=r.sum,pl=n=>(+n)+' order'+(+n===1?'':'s'),hr=h=>((+h%12)||12)+(+h<12?' AM':' PM'),sum=a=>a.reduce((t,x)=>t+(+x||0),0);
+  const kpi=(l,v,sub)=>`<div class="rv-kpi"><span>${esc(l)}</span><b>${v}</b>${sub?`<small>${esc(sub)}</small>`:''}</div>`;
+  const kpis=`<div class="rv-kpis">${kpi('Paid sales',fmt(m.net),pl(m.n))}${kpi('Average order',fmt(m.net/m.n))}${kpi('Discounts',fmt(m.disc))}${kpi((S.taxLabel||'VAT')+(S.inclusive?' included':''),fmt(m.tax))}</div>`;
+  // rows: [label, count, amount]; share bar is each row's part of the total amount
+  const table=(h1,h2,rows)=>{
+    const tot=sum(rows.map(x=>x[2])),cnt=sum(rows.map(x=>x[1]));
+    if(!rows.length)return'<p class="empty">Nothing to show.</p>';
+    return `<table class="rv-tbl"><thead><tr><th>${h1}</th>${h2?`<th class="r">${h2}</th>`:''}<th class="rv-sh">Share</th><th class="r">Amount</th></tr></thead><tbody>${rows.map(x=>{const pc=tot?x[2]/tot*100:0;return `<tr><td>${esc(x[0])}</td>${h2?`<td class="r">${esc(x[1])}</td>`:''}<td class="rv-sh"><span class="rv-bar"><i style="width:${pc.toFixed(1)}%"></i></span><em>${pc.toFixed(1)}%</em></td><td class="r">${fmt(x[2])}</td></tr>`}).join('')}</tbody><tfoot><tr><td>TOTAL</td>${h2?`<td class="r">${cnt}</td>`:''}<td class="rv-sh"></td><td class="r">${fmt(tot)}</td></tr></tfoot></table>`;
+  };
+  let body='';
+  if(key==='summary'){
+    body=`<table class="rv-tbl rv-calc"><tbody><tr><td>Orders</td><td class="r">${+m.n}</td></tr><tr><td>Gross sales (before discounts)</td><td class="r">${fmt(m.gross)}</td></tr><tr><td>Discounts</td><td class="r">-${fmt(m.disc)}</td></tr><tr><td>${esc(S.taxLabel||'VAT')}${S.inclusive?' included':''}</td><td class="r">${fmt(m.tax)}</td></tr></tbody><tfoot><tr><td>TOTAL PAID SALES</td><td class="r">${fmt(m.net)}</td></tr></tfoot></table>`;
+    const e=Object.entries(r.pay||{});
+    if(e.length)body+=`<div class="rv-sub">By payment type</div>`+table('Payment type','',e.map(([k,v])=>[PM[k]||k,0,+v]));
+  }
+  else if(key==='pay')body=table('Payment type','',Object.entries(r.pay||{}).map(([k,v])=>[PM[k]||k,0,+v]));
+  else if(key==='types')body=table('Order type','Orders',(r.types||[]).map(x=>[TYPES_H[x.t]||x.t||'Other',+x.n,+x.s]));
+  else if(key==='items')body=table('Ordered item','Qty',(r.top||[]).map(x=>[x.name,+x.q,+x.s]));
+  else if(key==='cats')body=table('Category','Qty',(r.cats||[]).map(x=>[x.name,+x.q,+x.s]));
+  else if(key==='hours')body=table('Hour','Orders',[...(r.hours||[])].sort((a,b)=>b.s-a.s).map(x=>[hr(x.h),+x.n,+x.s]));
+  else if(key==='cashiers')body=table('Cashier','Orders',(r.cashiers||[]).map(x=>[x.name,+x.n,+x.s]));
+  return head+kpis+body;
+}
+function histReports(){
+  const tabs=REPS.map(([k,l])=>`<button type="button" class="rep-tab${k===histRepOpen?' on':''}" data-rep="${k}" aria-pressed="${k===histRepOpen}">${l}</button>`).join('');
+  const back=`<button type="button" class="rep-tab rep-back" data-rback aria-label="Back to transactions" title="${histRepOpen?'Back to transactions':'Transactions are already showing'}"${histRepOpen?'':' disabled'}>← Back</button>`;
+  return `<div class="rep-bar rep-only"><span class="rep-lbl">Reports</span>${back}${tabs}</div>`;
+}
 const TYPES_H={dine_in:'Dine-in',takeaway:'Takeaway',walkin:'Walk-in'};
 const HIST_FILTERS=[
   {id:'all',label:'All'},
   {id:'paid',label:'History'},
-  {id:'held',label:'Open / Hold'},
+  {id:'open',label:'Open'},
+  {id:'held',label:'Hold'},
   {id:'void',label:'Void'},
   {id:'empty',label:'Empty'}
 ];
 function histStatusPill(o){
-  if(o.status==='void')return ' <span class="pill bad">Void</span>';
   if(o.status==='held')return ' <span class="pill warn">Hold</span>';
+  if(o.status==='open')return ' <span class="pill ok">Open</span>';
   if(+o.n===0||+o.total<=0)return ' <span class="pill">Empty</span>';
   return '';
 }
@@ -562,21 +671,24 @@ function renderHistory(){
     renderChips();renderGrid();renderCart();
     return;
   }
-  const filters=HIST_FILTERS.map(f=>`<button type="button" class="hist-filter hf-${f.id}${histFilter===f.id?' on':''}" data-hf="${f.id}">${['held','void','empty'].includes(f.id)?'<span class="hf-dot" aria-hidden="true"></span>':''}<span class="hf-label">${f.label}</span></button>`).join('');
+  const filters=HIST_FILTERS.map(f=>`<button type="button" class="hist-filter hf-${f.id}${histFilter===f.id?' on':''}" data-hf="${f.id}">${['open','held','void','empty'].includes(f.id)?'<span class="hf-dot" aria-hidden="true"></span>':''}<span class="hf-label">${f.label}</span></button>`).join('');
   const emptyMsg={
     all:'No transactions found.',
     paid:'No completed (paid) transactions.',
-    held:'No open / held transactions.',
+    open:'No open transactions.',
+    held:'No held transactions.',
     void:'No voided transactions.',
     empty:'No empty transactions.'
   }[histFilter]||'No transactions found.';
-  const rows=histOrders.length?histOrders.map(o=>{
-    const when=new Date((o.created_at||'').replace(' ','T'));
-    const time=isNaN(when)?'':when.toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+  const stTxt=o=>o.status==='void'?'Void':o.status==='held'?'Hold':o.status==='open'?'Open':(+o.n===0||+o.total<=0)?'Empty':'Paid';
+  const rows=histOrders.length&&histView==='details'?`<table class="hist-tbl"><thead><tr><th>Order No</th><th>Date Ordered</th><th>Date Transacted</th><th>Date Voided</th><th>Type</th><th class="r">Items</th><th>Cashier</th><th>Payment</th><th class="r">Total</th></tr></thead><tbody>${histOrders.map(o=>{
+    const on=histSelected&&+histSelected.id===+o.id?' on':'',s=stTxt(o);
+    return `<tr class="hist-tr ${o.status}${on}" data-hist="${o.id}" tabindex="0"><td><b>${esc(o.order_no)}</b>${s==='Paid'?'':` <span class="st st-${s.toLowerCase()}"><i class="st-dot" aria-hidden="true"></i>${s}</span>`}</td><td>${esc(histShort(o.ordered_at))}</td><td>${esc(histShort(o.paid_at)||'—')}</td><td class="vd">${o.status==='void'&&o.voided_at?esc(histShort(o.voided_at)):'—'}</td><td>${esc((TYPES_H[o.order_type]||'')+(o.tbl?' · '+o.tbl:''))}</td><td class="r">${+o.n}</td><td class="cs">${esc(o.cashier||'-')}</td><td>${esc(histPay(o)||'—')}</td><td class="r"><b>${fmt(o.total)}</b></td></tr>`;
+  }).join('')}</tbody></table>`:histOrders.length?histOrders.map(o=>{
     const type=TYPES_H[o.order_type]||o.order_type||'';
     const meta=[type,o.tbl?('Table '+o.tbl):'',(+o.n)+' item'+(+o.n===1?'':'s'),o.cashier||''].filter(Boolean).join(' · ');
     const on=histSelected&&+histSelected.id===+o.id?' on':'';
-    const stClass=o.status==='void'?' void':(o.status==='held'?' held':'');
+    const stClass=o.status==='void'?' void':(o.status==='held'?' held':o.status==='open'?' open':'');
     return `<button type="button" class="hist-row${stClass}${on}" data-hist="${o.id}">
       <div class="hist-main">
         <b class="hist-no">${esc(o.order_no)}${histStatusPill(o)}</b>
@@ -584,16 +696,23 @@ function renderHistory(){
       </div>
       <div class="hist-side">
         <b class="hist-amt">${fmt(o.total)}</b>
-        <span class="hist-time mut">${esc(time)}</span>
+        <span class="hist-pay${o.method?'':' none'}">${esc(histPay(o)||'Unpaid')}</span>
+      </div>
+      <div class="hist-dates">
+        <span><small>Date Ordered</small>${esc(histWhen(o.ordered_at))}</span>
+        <span><small>Date Transacted</small>${esc(histWhen(o.paid_at)||'Not yet paid')}</span>
+        ${o.status==='void'&&o.voided_at?`<span class="v"><small>Voided</small>${esc(histWhen(o.voided_at))}${o.voided_by_name?' by '+esc(o.voided_by_name):''}</span>`:''}
       </div>
     </button>`;
   }).join(''):`<p class="empty">${emptyMsg}</p>`;
-  $('#grid').innerHTML=`<div class="hist-filters">${filters}</div><div class="hist-list">${rows}</div>`;
+  const more=histSum&&histSum.count>histOrders.length?`<p class="mut hist-more">Showing the latest ${histOrders.length} of ${histSum.count}. Reports above cover all of them.</p>`:'';
+  const scroll=($('#grid .hist-list')||{}).scrollTop||0;
+  const hpN=histOrders.length;
+  $('#grid').innerHTML=`<div class="hist-panel"><div class="hp-row hp-status"><div class="hist-filters">${filters}</div><span class="hp-count"><b>${hpN}</b> transaction${hpN===1?'':'s'}</span></div>${histToolbar()}${histReports()}</div><div class="hist-list${histRepOpen?' rv':''}">${histRepOpen?repView(histRepOpen):rows+more}</div>`;
+  $('#grid .hist-list').scrollTop=scroll;
 }
 function renderHistSidebar(order,items){
   const money=n=>fmt(n);
-  const when=new Date((order.created_at||'').replace(' ','T'));
-  const dateStr=isNaN(when)?'':when.toLocaleString(undefined,{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
   const type=TYPES_H[order.order_type]||order.order_type||'';
   const typeLine=order.tbl?type+' · Table '+order.tbl:type;
   const methodMap=PM;
@@ -615,13 +734,17 @@ function renderHistSidebar(order,items){
     </div>`;
   }).join(''):'<div class="rcpt-sm">No items</div>';
   const voidBanner=order.status==='void'?'<div class="rcpt-void">VOIDED</div>':'';
-  const holdBanner=order.status==='held'?'<div class="rcpt-hold">ON HOLD</div>':'';
+  const holdBanner=order.status==='held'?'<div class="rcpt-hold">ON HOLD</div>':order.status==='open'?'<div class="rcpt-hold">OPEN · IN PROGRESS</div>':'';
   $('#lines').innerHTML=`<div class="rcpt-view">
     ${voidBanner}${holdBanner}
     <div class="rcpt-row"><span>Order</span><span>${esc(order.order_no||'')}</span></div>
-    <div class="rcpt-row"><span>Date</span><span>${esc(dateStr)}</span></div>
+    <div class="rcpt-row"><span>Ordered</span><span>${esc(histWhen(order.ordered_at))}</span></div>
+    <div class="rcpt-row"><span>Transacted</span><span>${esc(histWhen(order.paid_at)||'Not yet paid')}</span></div>
+    ${order.status==='void'&&order.voided_at?`<div class="rcpt-row"><span>Voided</span><span>${esc(histWhen(order.voided_at))}</span></div><div class="rcpt-row"><span>Voided by</span><span>${esc(order.voided_by_name||'-')}</span></div>`:''}
+    ${order.status==='void'&&order.void_reason?`<div class="rcpt-sm">Void reason: ${esc(order.void_reason)}</div>`:''}
     <div class="rcpt-row"><span>Cashier</span><span>${esc(order.cashier||'-')}</span></div>
     <div class="rcpt-row"><span>Type</span><span>${esc(typeLine)}</span></div>
+    ${+order.print_count>0?`<div class="rcpt-row"><span>Printed</span><span>${+order.print_count}× · last ${esc(histWhen(order.last_printed_at))}</span></div>`:''}
     ${order.note?`<div class="rcpt-sm">Remarks: ${esc(order.note)}</div>`:''}
     <hr class="rcpt-hr">
     ${itemLines}
@@ -632,8 +755,8 @@ function renderHistSidebar(order,items){
     ${S.inclusive?`<div class="rcpt-row rcpt-sm2"><span>${esc(S.taxLabel||'VAT')} included (${S.tax}%)</span><span>${money(tax)}</span></div>`:`<div class="rcpt-row"><span>${esc(S.taxLabel||'Tax')} (${S.tax}%)</span><span>${money(tax)}</span></div>`}
     ${method?`<hr class="rcpt-hr">${order.method==='multi'&&(order.payments||[]).length?order.payments.map(p=>`<div class="rcpt-row"><span>${esc(PM[p.method]||p.method)}</span><span>${money(+p.amount)}</span></div>`).join(''):`<div class="rcpt-row"><span>${esc(method)}</span><span>${money(paid)}</span></div>`}`:''}
     ${change>0?`<div class="rcpt-row"><span>Change</span><span>${money(change)}</span></div>`:''}
-    <hr class="rcpt-hr">
-    <div class="rcpt-foot">Thank you! Please come again.</div>
+    ${order.status==='open'?`<div class="rcpt-acts"><button type="button" class="btn danger" data-hvoid="${+order.id}">Void transaction</button></div>`:''}
+    ${order.status==='held'?`<div class="rcpt-acts"><button type="button" class="btn pri" data-hopen="${+order.id}">Open</button><button type="button" class="btn danger" data-hvoid="${+order.id}">Void transaction</button></div>`:''}
   </div>`;
   $('#sub').textContent=money(sub);
   $('#disc').textContent='-'+money(disc);$('#discRow').hidden=disc<=0;$('#discL').textContent='Discount';
@@ -647,8 +770,12 @@ function renderHistSidebar(order,items){
   const pr=$('#printBill');if(pr){pr.disabled=false;pr.dataset.histId=order.id}
 }
 async function loadHistory(){
-  const r=await api('history&limit=40&filter='+encodeURIComponent(histFilter));
-  histOrders=r.orders||[];
+  const req=++histReq;
+  const [r,rp]=await Promise.all([api('history&limit=100&'+histQuery()),api('history_report&'+histQuery()).catch(()=>null)]);
+  if(req!==histReq||!histMode)return;   // a newer filter was picked, or History was closed
+  histRep=rp?rp.report:null;   // a newer filter was picked, or History was closed
+  histOrders=r.orders||[];histSum=r.summary||null;
+  const list=$('#grid .hist-list');if(list)list.scrollTop=0;
   histSelected=null;
   renderHistory();
   $('#lines').innerHTML='<div class="empty">Select a transaction<br><small>to view the receipt here.</small></div>';
@@ -665,21 +792,98 @@ async function selectHistory(id){
     // full receipt shown in the right sidebar — no popup modal
   }catch(err){toast(err.message,'err')}
 }
+$('#lines').addEventListener('click',e=>{
+  const o=e.target.closest('[data-hopen]');if(o){openHeld(o.dataset.hopen);return}
+  const v=e.target.closest('[data-hvoid]');if(v){const b=$('#abVoidTx');if(b)b.click()}
+});
 async function toggleHistory(){
   histMode=!histMode;
   if(histMode){
+    histQ='';histRepOpen=null;qi.value='';qi.placeholder='Search order no., cashier, item or amount';
     if(window.closeMultiPanel)window.closeMultiPanel();
     try{await loadHistory()}
-    catch(err){histMode=false;toast(err.message,'err');renderHistory()}
+    catch(err){histMode=false;qi.placeholder=qPh;qi.value=q;toast(err.message,'err');renderHistory()}
   }else{
+    clearTimeout(histQT);histQ='';qi.value=q;qi.placeholder=qPh;
     const note=$('#note');if(note){note.readOnly=false;note.value=st.note||'';modLock(false)}
     const pr=$('#printBill');if(pr)delete pr.dataset.histId;
     renderHistory();
   }
 }
 if($('#histBtn'))$('#histBtn').addEventListener('click',toggleHistory);
+// Take Order: leave Transaction History and go back to the register
+const takeBtn=$('#takeBtn');
+function syncTake(){if(takeBtn)takeBtn.setAttribute('aria-pressed',histMode?'false':'true')}
+if(takeBtn)takeBtn.addEventListener('click',async()=>{if(histMode)await toggleHistory();syncTake();qi.focus()});
+if($('#histBtn'))$('#histBtn').addEventListener('click',()=>setTimeout(syncTake,0));
+syncTake();
+// Exit options: EOD page, PIN screen, Restart POS. EOD and PIN are blocked while there is an unsettled order or Transaction History is open.
+const ALERT_I='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>';
+function exitBlock(){
+  if(histMode)return'Transaction History is open. Click Take Order first, then exit.';
+  if(st.cart.length){const c=calc(),n=c.count;return'There is an unsettled order in the register ('+n+' item'+(n===1?'':'s')+', '+fmt(c.total)+'). Settle the payment, put it on hold or clear it before you exit.'}
+  return'';
+}
+// Full-screen loading screen (Restart POS and opening End of Day only)
+function posLoad(text,go){const L=$('#posLoader'),T=L&&L.querySelector('.pl-text');if(typeof closeModals==='function')closeModals();if(T)T.textContent=text;if(L){L.hidden=false;void L.offsetWidth;L.classList.add('show')}setTimeout(go,900)}
+let exitPopT=null;
+function exitNote(t){
+  const m=$('#exitPop');clearTimeout(exitPopT);m.hidden=!t;m.innerHTML=t?ALERT_I+'<span></span>':'';
+  if(t){m.lastChild.textContent=t;exitPopT=setTimeout(()=>{m.hidden=true},5000);
+    /* show the message just below the Exit box, same width, centered */
+    const sh=document.querySelector('#exitModal .sheet');
+    if(sh&&$('#exitModal').classList.contains('open')){
+      const r=sh.getBoundingClientRect();
+      m.style.width=Math.min(r.width,innerWidth*.9)+'px';m.style.maxWidth='none';
+      m.style.top=Math.max(8,Math.min(r.bottom+12,innerHeight-m.offsetHeight-12))+'px';
+    }else{m.style.width='';m.style.maxWidth='';m.style.top=''}
+  }
+}
+if($('#exitPop'))$('#exitPop').addEventListener('click',()=>{$('#exitPop').hidden=true});
+if($('#exitBtn'))$('#exitBtn').addEventListener('click',()=>{exitNote('');openModal('exitModal')});
+if($('#exitOpts'))$('#exitOpts').addEventListener('click',e=>{
+  const b=e.target.closest('[data-ex]');if(!b)return;
+  if(b.dataset.ex==='restart'){posLoad('Restarting POS\u2026',()=>location.reload());return}
+  const bad=exitBlock();if(bad){exitNote(bad);return}
+  if(b.dataset.ex==='eod'){closeModals();eodPinOpen();return}
+  location.href='logout.php';
+});
+
+/* End of Day PIN: identifies who is closing the day, then opens the EOD report */
+let epPin='',epShow=false,epBusy=false,epMode=(window.POS&&POS.canEod)?'eod':'shift';
+function epLabels(){const t=$('#epTitle'),s=$('#epSub'),m=$('#epMgr');if(!t)return;const e=epMode==='eod';t.textContent=e?'End of Day':'End my shift';s.textContent=e?'A manager or the owner enters their 6-digit PIN to run End of Day':'Enter your own 6-digit PIN to end your shift';if(m)m.textContent=e?'Back to End my shift':'Manager or owner? Run End of Day'}
+function epDraw(){document.querySelectorAll('#epBoxes i').forEach((b,i)=>{b.textContent=epPin[i]?(epShow?epPin[i]:'\u2022'):'';b.classList.toggle('on',i===epPin.length)})}
+function epErr(t){const e=$('#epErr');e.hidden=!t;e.textContent=t||'';if(t){const bx=$('#epBoxes');bx.classList.remove('shake');void bx.offsetWidth;bx.classList.add('shake')}}
+function eodPinOpen(){epMode=(window.POS&&POS.canEod)?'eod':'shift';epLabels();epPin='';epBusy=false;epErr('');epDraw();openModal('eodPinModal')}
+async function epPress(k){
+  if(epBusy||!$('#eodPinModal').classList.contains('open'))return;
+  if(k==='show')epShow=!epShow;else if(k==='del')epPin=epPin.slice(0,-1);else if(epPin.length<6)epPin+=k;
+  epErr('');epDraw();
+  if(epPin.length===6){
+    epBusy=true;
+    try{await api('eod_pin',{pin:epPin,mode:epMode});posLoad(epMode==='eod'?'Opening End of Day\u2026':'Opening End my shift\u2026',()=>{location.href='eod.php'})}
+    catch(err){epPin='';epBusy=false;epDraw();epErr(err.message)}
+  }
+}
+if($('#epMgr'))$('#epMgr').addEventListener('click',()=>{epMode=epMode==='eod'?'shift':'eod';epPin='';epErr('');epDraw();epLabels()});
+if($('#epPad'))$('#epPad').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)epPress(b.dataset.k)});
+document.addEventListener('keydown',e=>{
+  if(!$('#eodPinModal')||!$('#eodPinModal').classList.contains('open'))return;
+  if(/^\d$/.test(e.key))epPress(e.key);else if(e.key==='Backspace')epPress('del');
+});
+if(new URLSearchParams(location.search).get('eod')==='pin'){history.replaceState(null,'','pos.php');if(!exitBlock())eodPinOpen()}
+$('#grid').addEventListener('change',e=>{
+  const c=histMode&&e.target.closest('[data-hc]');if(!c)return;
+  if(c.dataset.hc==='range')histRange=c.value;else if(c.dataset.hc==='method')histMethod=c.value;else if(c.dataset.hc==='from')histFrom=c.value;else histTo=c.value;
+  loadHistory().catch(err=>toast(err.message,'err'));
+});
 $('#grid').addEventListener('click',e=>{
   if(!histMode)return;
+  const rt=e.target.closest('[data-rep]');
+  if(rt){histRepOpen=histRepOpen===rt.dataset.rep?null:rt.dataset.rep;renderHistory();return}
+  if(e.target.closest('[data-rback]')){histRepOpen=null;renderHistory();return}
+  const hv=e.target.closest('[data-hv]');
+  if(hv){histView=hv.dataset.hv==='details'?'details':'tiles';try{localStorage.setItem('pos_hist_view',histView)}catch(x){}renderHistory();return}
   const f=e.target.closest('[data-hf]');
   if(f){
     histFilter=f.dataset.hf;
@@ -689,15 +893,48 @@ $('#grid').addEventListener('click',e=>{
   const b=e.target.closest('[data-hist]');
   if(b)selectHistory(b.dataset.hist);
 });
-// Print Receipt while viewing history opens that order's receipt
+$('#grid').addEventListener('keydown',e=>{if(!histMode||e.key!=='Enter')return;const b=e.target.closest('tr[data-hist]');if(b)selectHistory(b.dataset.hist)});
+// Print Receipt while viewing history: first print = original; every further print asks first and is labelled RE-PRINT (n)
 const _printBill=$('#printBill');
-if(_printBill)_printBill.addEventListener('click',e=>{
-  if(!histMode||!_printBill.dataset.histId)return;
-  e.preventDefault();e.stopImmediatePropagation();
-  const id=_printBill.dataset.histId;
-  if($('#rframe')){$('#rframe').src='receipt.php?id='+id;openModal('rcptModal')}
-  else window.open('receipt.php?id='+id,'_blank');
-},true);
+(function(){
+  let busy=false,pend=null;
+  function frameName(id){
+    let f=document.getElementById('histPrintFrame');if(f)f.remove();
+    f=document.createElement('iframe');f.id='histPrintFrame';f.title='Receipt (print)';f.setAttribute('aria-hidden','true');
+    f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0;pointer-events:none';
+    f.src='receipt.php?id='+encodeURIComponent(id)+'&print=1';
+    document.body.appendChild(f);
+  }
+  async function doPrint(o,reprint){
+    if(busy)return;busy=true;
+    try{
+      const r=await api('print_receipt',{id:+o.id,reprint:!!reprint});
+      frameName(o.id);
+      toast(r.copy>0?'Printing RE-PRINT ('+r.copy+')…':'Printing receipt…');
+      if(histMode&&histSelected&&+histSelected.id===+o.id)await selectHistory(o.id);   // refresh print count
+    }catch(err){toast(err.message,'err');if(histMode&&histSelected&&+histSelected.id===+o.id)selectHistory(o.id)}
+    finally{busy=false}
+  }
+  if(_printBill)_printBill.addEventListener('click',e=>{
+    if(!histMode||!_printBill.dataset.histId)return;
+    e.preventDefault();e.stopImmediatePropagation();
+    const o=histSelected;
+    if(!o||+o.id!==+_printBill.dataset.histId){toast('Select a transaction first','err');return}
+    if(o.status==='void'){toast('This transaction is voided. A voided receipt cannot be printed.','err');return}
+    if(o.status!=='paid'){toast('Open / held orders have no receipt yet. Complete the payment first.','err');return}
+    const n=+o.print_count||0;
+    if(n<=0){doPrint(o,false);return}
+    pend=o;
+    $('#rpQ').textContent=o.order_no+' was already printed '+n+' time'+(n===1?'':'s')+'.';
+    $('#rpRows').innerHTML=`<div class="rcpt-row"><span>Last printed</span><b>${esc(histWhen(o.last_printed_at)||'-')}</b></div><div class="rcpt-row"><span>Next copy</span><b>RE-PRINT (${n})</b></div>`;
+    $('#rpNote').textContent='The new copy will be labelled RE-PRINT ('+n+') and the print is logged.';
+    $('#rpYesT').textContent='Print RE-PRINT ('+n+')';
+    openModal('reprintModal');
+    setTimeout(()=>{const x=$('#rpNo');if(x)x.focus()},30);
+  },true);
+  $('#rpNo').addEventListener('click',()=>{pend=null;$('#reprintModal').classList.remove('open')});
+  $('#rpYes').addEventListener('click',()=>{const o=pend;pend=null;$('#reprintModal').classList.remove('open');if(o)doPrint(o,true)});
+})();
 
 /* register action labels: ONE common font size for every button, as big as possible while the longest word still fits */
 function fitActs(){
@@ -714,7 +951,7 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fitActs);
   const pad=$('#actPad'),nav=$('#actNav'),prev=$('#actPrev'),next=$('#actNext'),rail=pad&&pad.closest('.actrail');
   if(!pad||!nav)return;
   let page=0,perPage=5;
-  const MIN_TILE=72;                       /* smallest comfortable tile height (px) */
+  const MIN_TILE=70,MAX_TILE=92;           /* tile height limits (px) */
   function items(){return [...pad.querySelectorAll('.ab')]}
   /* How many tiles fit in one page. Tiles are stretched afterwards to fill the rail,
      so we size against a minimum tile height instead of whatever the tile is right now. */
@@ -722,17 +959,15 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fitActs);
     const list=items(),total=list.length;
     if(!total)return 5;
     if(!rail||document.body.classList.contains('bill-docked'))return Math.min(total,6); /* docked: 3 x 2 grid */
-    const gap=parseFloat(getComputedStyle(pad).rowGap)||7;
-    const rs=getComputedStyle(rail);
-    const inner=rail.clientHeight-(parseFloat(rs.paddingTop)||0)-(parseFloat(rs.paddingBottom)||0);
-    const rows=h=>Math.max(1,Math.floor((h+gap)/(MIN_TILE+gap)));
-    const wasHidden=nav.hidden;nav.hidden=false;
-    const ns=getComputedStyle(nav);
-    const navH=nav.getBoundingClientRect().height+(parseFloat(ns.marginTop)||0)+(parseFloat(ns.marginBottom)||0);
-    nav.hidden=wasHidden;
-    const fit=rows(inner-navH);
-    /* Fill the first page with as many tiles as fit; only the leftovers go to the next page. */
-    return Math.min(total,fit);
+    /* Fit by the pad's real height: take the most tiles whose minimum size fits, then stretch them
+       evenly so the page is filled with no empty space left at the bottom. */
+    const gap=parseFloat(getComputedStyle(pad).rowGap)||6,ph=pad.getBoundingClientRect().height;
+    if(ph<1)return 5;                                    /* rail not laid out yet */
+    const n=Math.max(1,Math.min(total,Math.floor((ph+gap+0.5)/(MIN_TILE+gap))));
+    const h=Math.min(MAX_TILE,Math.floor((ph-(n-1)*gap)/n*10)/10);
+    pad.style.setProperty('--ab-h',h+'px');
+    pad.style.setProperty('--ab-i',(h>=77?42:h>=72?38:34)+'px');
+    return n;
   }
   function pages(){return Math.max(1,Math.ceil(items().length/perPage))}
   function draw(){
@@ -756,7 +991,107 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fitActs);
   if(next)next.addEventListener('click',()=>{page++;draw()});
   addEventListener('resize',draw);
   addEventListener('load',draw);
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(draw);
+  if(window.ResizeObserver&&rail){let t=null;new ResizeObserver(()=>{cancelAnimationFrame(t);t=requestAnimationFrame(draw)}).observe(rail)}   /* re-fit whenever the rail changes size */
   draw();
+})();
+
+/* SPLIT: one rail tile that opens a flyout (Split Payment / Bill / Receipt) over the display */
+(function(){
+  const btn=$('#abSplit'),pop=$('#splitPop');if(!btn||!pop)return;
+  function place(){
+    const r=btn.getBoundingClientRect(),h=pop.offsetHeight||150;
+    let top=r.top+r.height/2-h/2;top=Math.max(8,Math.min(top,innerHeight-h-8));
+    pop.style.left=(r.right+14)+'px';pop.style.top=top+'px';
+    pop.style.setProperty('--sp-y',(r.top+r.height/2-top)+'px');
+  }
+  function show(on){
+    pop.hidden=!on;btn.classList.toggle('sel',on);btn.setAttribute('aria-expanded',on);
+    if(on)place();
+  }
+  btn.addEventListener('click',e=>{e.stopPropagation();show(pop.hidden)});
+  pop.addEventListener('click',e=>{
+    const o=e.target.closest('[data-soon]');if(!o)return;
+    show(false);toast(o.dataset.soon+' is not available yet','err');
+  });
+  document.addEventListener('click',e=>{if(!pop.hidden&&!pop.contains(e.target))show(false)});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!pop.hidden){show(false);btn.focus()}});
+  addEventListener('resize',()=>{if(!pop.hidden)place()});
+  const pg=['#actNext','#actPrev'];pg.forEach(q=>{const n=$(q);if(n)n.addEventListener('click',()=>show(false))});
+})();
+
+/* VOID TRANSACTION / VOID RECEIPT. A reason is required: pick one of the quick reasons or type your own.
+   Transaction History open: both void the transaction selected in the list (paid sales return stock, held orders just close).
+   VOID RECEIPT in the register: voids the current unsettled receipt (clears the open order). */
+(function(){
+  const bTx=$('#abVoidTx'),bRc=$('#abVoidRc'),m=$('#voidModal');if(!bTx||!m)return;
+  const inp=$('#voidReason'),err=$('#voidErr'),chips=$('#voidChips');
+  let busy=false,mode='tx';   // 'tx' = a saved transaction, 'open' = the unsettled order in the register
+  const showErr=on=>{err.hidden=!on;inp.classList.toggle('bad',on)};
+  function syncChips(){[...chips.querySelectorAll('.vr-chip')].forEach(c=>c.classList.toggle('on',c.dataset.r===inp.value.trim()))}
+  function resetReason(){inp.value='';showErr(false);syncChips()}
+  chips.addEventListener('click',e=>{const c=e.target.closest('.vr-chip');if(!c)return;inp.value=c.dataset.r;showErr(false);syncChips();inp.focus()});
+  inp.addEventListener('input',()=>{showErr(false);syncChips()});
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#voidYes').click()}});
+  function start(k){
+    const word=k==='receipt'?'receipt':'transaction';
+    if(!histMode){
+      if(k==='receipt'){
+        if(!st.cart.length){toast('No open receipt to void. Open Transaction History to void a completed one.','err');return}
+        const c=calc();mode='open';
+        $('#voidTitle').textContent='Void receipt';$('#voidYesT').textContent='Void receipt';
+        $('#voidQ').textContent='Void this receipt?';
+        $('#voidRows').innerHTML=`<div class="rcpt-row"><span>Items</span><b>${c.count}</b></div><div class="rcpt-row"><span>Total</span><b>${fmt(c.total)}</b></div>`;
+        $('#voidNote').textContent='The open order is cleared and nothing is charged. This cannot be undone.';
+        resetReason();openModal('voidModal');setTimeout(()=>inp.focus(),30);
+        return;
+      }
+      toast('Open Transaction History and select a transaction first','err');return;
+    }
+    const o=histSelected;
+    if(!o){toast('Select a transaction first','err');return}
+    if(o.status==='void'){toast(o.order_no+' is already voided','err');return}
+    if(o.status!=='paid'&&o.status!=='held'&&o.status!=='open'){toast('Only a paid, held or open transaction can be voided','err');return}
+    mode='tx';
+    $('#voidTitle').textContent='Void '+word;
+    $('#voidYesT').textContent='Void '+word;
+    $('#voidQ').textContent='Void '+o.order_no+'?';
+    $('#voidRows').innerHTML=`<div class="rcpt-row"><span>Total</span><b>${fmt(o.total)}</b></div>${o.status==='paid'?`<div class="rcpt-row"><span>Payment</span><b>${esc(histPay(o)||'-')}</b></div>`:''}`;
+    $('#voidNote').textContent=o.status!=='paid'?'This unsettled order is marked VOID. No stock was taken for it, so nothing is returned. This cannot be undone.':'The sale is marked VOID and the items go back to stock. This cannot be undone.';
+    resetReason();openModal('voidModal');
+    setTimeout(()=>inp.focus(),30);
+  }
+  bTx.addEventListener('click',()=>start('transaction'));
+  if(bRc)bRc.addEventListener('click',()=>start('receipt'));
+  $('#voidNo').addEventListener('click',()=>m.classList.remove('open'));
+  $('#voidYes').addEventListener('click',async()=>{
+    const reason=inp.value.trim();
+    if(!reason){showErr(true);inp.focus();return}
+    if(busy)return;
+    const y=$('#voidYes');
+    if(mode==='open'){
+      busy=true;y.disabled=true;
+      try{
+        const c=calc();
+        await api('void_open',{reason,count:c.count,total:c.total});
+        m.classList.remove('open');reset();toast('Receipt voided');
+      }catch(err2){m.classList.remove('open');toast(err2.message,'err')}
+      finally{busy=false;y.disabled=false}
+      return;
+    }
+    const o=histSelected;if(!o)return;
+    busy=true;y.disabled=true;
+    try{
+      await api('void_order',{id:+o.id,reason});
+      if(+o.id===+(st.orderId||0))reset();   // it was the order open in the register
+      m.classList.remove('open');
+      toast(o.order_no+(o.status!=='paid'?' voided.':' voided. Stock returned.'));heldCount();
+      loadProducts();
+      await loadHistory();
+      if(histMode)await selectHistory(o.id);
+    }catch(err2){m.classList.remove('open');toast(err2.message,'err')}
+    finally{busy=false;y.disabled=false}
+  });
 })();
 
 /* category bar: left/right arrows + slim scroll bar, shown only when there are more categories than fit */
@@ -881,16 +1216,19 @@ function chipNav(reveal){
 })();
 
 /* option boxes show at most 9 buttons (3 x 3); with more, the 9th button becomes "Next" and pages through the rest */
-function pager(box,sel){
+function pager(box,sel,max){
   if(!box)return;
+  max=max||9;
   const items=[...box.querySelectorAll(sel)];
-  if(items.length<=9){items.forEach(b=>b.hidden=false);return}
-  const per=8,pages=Math.ceil(items.length/per);let page=0;
-  const nb=document.createElement('button');nb.type='button';nb.className=(box.id==='discKinds'?'dk ':'')+'pg';nb.setAttribute('aria-label','Next options');
+  if(items.length<=max){items.forEach(b=>b.hidden=false);return}
+  const isPay=box.id==='methods'||box.id==='discKinds';
+  const per=max-1,pages=Math.ceil(items.length/per);let page=0;
+  const nb=document.createElement('button');nb.type='button';nb.className=(box.id==='discKinds'?'dk ':'')+'pg';nb.setAttribute('aria-label','Other options');
   box.appendChild(nb);
-  const draw=()=>{items.forEach((b,i)=>b.hidden=!(i>=page*per&&i<(page+1)*per));nb.innerHTML=`Next &rsaquo; <small>${page+1}/${pages}</small>`};
+  const draw=()=>{items.forEach((b,i)=>b.hidden=!(i>=page*per&&i<(page+1)*per));
+    nb.innerHTML=isPay?(page<pages-1?'Other &rsaquo;':'&lsaquo; Back'):`Next &rsaquo; <small>${page+1}/${pages}</small>`};
   nb.addEventListener('click',()=>{page=(page+1)%pages;draw()});
   draw();
 }
-pager($('#discKinds'),'[data-d]');pager($('#methods'),'[data-m]');
+pager($('#discKinds'),'[data-d]');pager($('#methods'),'[data-m]',9);
 })();

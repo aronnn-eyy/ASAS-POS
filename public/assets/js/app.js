@@ -38,7 +38,37 @@ document.addEventListener('click',e=>{
   if(e.target.classList&&e.target.classList.contains('modal'))e.target.classList.remove('open');
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModals()});
-document.addEventListener('submit',e=>{const c=e.target.dataset.confirm;if(c&&!confirm(c))e.preventDefault()});
+/* Styled confirm popup (replaces the browser's confirm box). asasConfirm({title,text,rows:[[label,value]],note,yes,no,danger}) -> Promise<boolean> */
+window.asasConfirm=o=>new Promise(res=>{
+  o=o||{};
+  let m=document.getElementById('asasConfirm');if(m)m.remove();
+  m=document.createElement('div');m.className='modal';m.id='asasConfirm';
+  const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  m.innerHTML='<div class="sheet" style="width:min(420px,100%)" role="alertdialog" aria-modal="true"><div class="sheet-h"><h2>'+esc(o.title||'Please confirm')+'</h2></div>'
+    +(o.text?'<p class="pc-q">'+esc(o.text)+'</p>':'')
+    +((o.rows||[]).length?'<div class="pc-rows">'+o.rows.map(r=>'<div class="rcpt-row"><span>'+esc(r[0])+'</span><b>'+esc(r[1])+'</b></div>').join('')+'</div>':'')
+    +(o.note?'<p class="mut" style="margin:10px 2px 0;font-size:13px">'+esc(o.note)+'</p>':'')
+    +'<div class="sheet-f"><button type="button" class="btn" data-ac="0">'+esc(o.no||'Cancel')+'</button><button type="button" class="btn '+(o.danger?'danger':'pri')+'" data-ac="1" style="min-width:130px;font-weight:800">'+esc(o.yes||'Confirm')+'</button></div></div>';
+  document.body.appendChild(m);
+  let done=false;
+  const end=v=>{if(done)return;done=true;document.removeEventListener('keydown',key,true);m.remove();res(v)};
+  const key=e=>{if(e.key==='Escape'){e.stopPropagation();end(false)}};
+  document.addEventListener('keydown',key,true);
+  m.addEventListener('click',e=>{const b=e.target.closest('[data-ac]');if(b)end(b.dataset.ac==='1');else if(e.target===m)end(false)});
+  m.classList.add('open');
+  setTimeout(()=>{const n=m.querySelector('[data-ac="0"]');if(n)n.focus()},30);
+});
+document.addEventListener('submit',e=>{
+  const c=e.target.dataset.confirm;if(!c)return;
+  if(e.target.dataset.confirmed==='1'){delete e.target.dataset.confirmed;return}
+  e.preventDefault();
+  const f=e.target,sub=e.submitter;
+  asasConfirm({title:'Please confirm',text:c,yes:'Yes, continue',danger:/void|delete|remove|discard|clear/i.test(c)}).then(ok=>{
+    if(!ok)return;
+    f.dataset.confirmed='1';
+    if(f.requestSubmit)f.requestSubmit(sub||undefined);else f.submit();
+  });
+});
 const clk=$('#clock');if(clk){const t=()=>clk.textContent=new Date().toLocaleString('en-PH',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'});t();setInterval(t,1000)}
 const fl=$('.flash');if(fl&&!fl.classList.contains('err'))setTimeout(()=>fl.remove(),4000);
 })();

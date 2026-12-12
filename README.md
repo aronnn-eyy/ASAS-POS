@@ -46,6 +46,7 @@ If `http://localhost/pos/` ever shows a redirect to `/pos/public/`, mod_rewrite 
 - **Register** (`pos.php`): product grid, category chips, search and barcode scan (Enter), dine-in / takeaway / walk-in, table picker, discounts (% or amount), tax (inclusive or exclusive), cash / card / e-wallet, change calculator, hold and resume orders, printable 80 mm receipt. Shortcuts: F2 search, F9 charge.
 - **Dashboard**: today's sales, orders, average order, items sold, margin, 7-day chart, best sellers, low stock.
 - **Products**: add/edit with SKU, barcode, cost, stock tracking, emoji or photo; categories.
+- **Transaction History** (on the Register): Date Ordered, Date Transacted and payment method per sale; filter by status, date and payment type; totals per payment type; CSV export of transactions or items sold (admin/manager).
 - **Orders**: filter by date/status, reprint receipts, void (returns stock).
 - **Reports**: date range, top products, categories, payment mix, daily sales, CSV export.
 - **Staff** (admin) and **Settings** (store info, business type F&B / retail / both, currency, tax, tables, receipt footer).

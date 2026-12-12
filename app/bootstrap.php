@@ -79,7 +79,7 @@ function disc_presets(): array {
 /* Payment methods offered on the register (key stored in orders.method => label shown). */
 function pay_methods(): array {
     return ['cash' => 'Cash', 'card' => 'Card', 'ewallet' => 'E-wallet', 'gcash' => 'GCash', 'maya' => 'Maya',
-            'foodpanda' => 'Foodpanda', 'grab' => 'GrabFood'];
+            'foodpanda' => 'Foodpanda', 'grab' => 'GrabFood', 'atome' => 'Atome', 'bpi' => 'BPI', 'bdo' => 'BDO'];
 }
 /* Label for a stored orders.method / payment line ('multi' = settled with several payment types). */
 function pay_label(?string $k): string {
@@ -115,6 +115,43 @@ function disc_cols(): bool {
             db()->exec("ALTER TABLE orders ADD COLUMN disc_code VARCHAR(16) NULL, ADD COLUMN disc_id VARCHAR(60) NULL, ADD COLUMN disc_name VARCHAR(80) NULL, ADD COLUMN vat_exempt DECIMAL(12,2) NOT NULL DEFAULT 0");
         if (!db()->query("SHOW COLUMNS FROM orders LIKE 'disc_details'")->fetch())
             db()->exec("ALTER TABLE orders ADD COLUMN disc_details LONGTEXT NULL");
+        return $ok = true;
+    } catch (Throwable $e) { return $ok = false; }
+}
+/* Transaction History times: when the order was taken, when it was paid, and who voided it and when.
+   Added automatically; older sales are filled from created_at (their real order time was never stored). */
+function history_cols(): bool {
+    static $ok = null; if ($ok !== null) return $ok;
+    try {
+        if (!db()->query("SHOW COLUMNS FROM orders LIKE 'ordered_at'")->fetch()) {
+            db()->exec("ALTER TABLE orders ADD COLUMN ordered_at DATETIME NULL, ADD COLUMN paid_at DATETIME NULL, ADD COLUMN voided_at DATETIME NULL, ADD COLUMN voided_by INT NULL");
+            db()->exec("UPDATE orders SET ordered_at=created_at, paid_at=IF(status='held', NULL, created_at)");
+        }
+        return $ok = true;
+    } catch (Throwable $e) { return $ok = false; }
+}
+function void_reason_col(): bool {   // orders.void_reason: why a transaction was voided, added automatically
+    static $ok = null; if ($ok !== null) return $ok;
+    try {
+        if (!db()->query("SHOW COLUMNS FROM orders LIKE 'void_reason'")->fetch())
+            db()->exec("ALTER TABLE orders ADD COLUMN void_reason VARCHAR(255) NULL");
+        return $ok = true;
+    } catch (Throwable $e) { return $ok = false; }
+}
+function open_status(): bool {   // orders.status gets the 'open' value (an order being punched in the register), added automatically
+    static $ok = null; if ($ok !== null) return $ok;
+    try {
+        $c = db()->query("SHOW COLUMNS FROM orders LIKE 'status'")->fetch();
+        if ($c && stripos((string)($c['Type'] ?? ''), "'open'") === false)
+            db()->exec("ALTER TABLE orders MODIFY COLUMN status ENUM('paid','held','void','open') NOT NULL DEFAULT 'paid'");
+        return $ok = true;
+    } catch (Throwable $e) { return $ok = false; }
+}
+function print_cols(): bool {   // orders.print_count / last_printed_*: receipt print counter (RE-PRINT label), added automatically
+    static $ok = null; if ($ok !== null) return $ok;
+    try {
+        if (!db()->query("SHOW COLUMNS FROM orders LIKE 'print_count'")->fetch())
+            db()->exec("ALTER TABLE orders ADD COLUMN print_count INT NOT NULL DEFAULT 0, ADD COLUMN last_printed_at DATETIME NULL, ADD COLUMN last_printed_by INT NULL");
         return $ok = true;
     } catch (Throwable $e) { return $ok = false; }
 }

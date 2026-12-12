@@ -19,8 +19,8 @@ $flash = flash();
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#23272e">
 <title><?= e($title ?? 'ASAS POS') ?> · ASAS POS</title>
-<link rel="icon" type="image/png" href="assets/img/mark.png">
-<link rel="stylesheet" href="assets/css/app.css?v=multi-pay-20261211">
+<link rel="icon" type="image/png" href="assets/img/mark-clear.png">
+<link rel="stylesheet" href="assets/css/app.css?v=eod-20261214c">
 <script nonce="<?= csp_nonce() ?>">document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light')</script>
 </head>
 <body class="<?= e($bodyClass ?? '') ?>">
@@ -56,11 +56,42 @@ foreach ($sym as $id => $p) echo "<symbol id=\"i-$id\" viewBox=\"0 0 24 24\" fil
 <div class="main">
 <header class="top">
   <div class="top-l">
-    <a class="top-brand" href="pos.php" title="<?= e(setting('store_name', '') ?: 'ASAS POS') ?>"><img src="assets/img/mark-clear.png" alt="ASAS"><span class="tb-name"><span class="tb-a">ASAS</span> <span class="tb-p">POS</span></span></a>
+    <?php $brandTag = in_array($page ?? '', ['pos', 'eod'], true) ? 'span' : 'a'; ?><<?= $brandTag ?> class="top-brand"<?= $brandTag === 'a' ? ' href="pos.php"' : '' ?> title="<?= e(setting('store_name', '') ?: 'ASAS POS') ?>"><img src="assets/img/mark-clear.png" alt="ASAS"><span class="tb-name"><span class="tb-a">ASAS</span> <span class="tb-p">POS</span></span></<?= $brandTag ?>>
+    <?php if (in_array($page ?? '', ['pos', 'eod'], true)): ?>
+    <?php if (($page ?? '') === 'eod'): ?>
+    <a class="hbtn exit top-exit" href="pos.php" id="backPosBtn" title="Back to the register">
+      <svg class="hb-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+      <span class="hb-t"><small>Leave report</small><b>Back to POS</b></span>
+    </a>
+    <?php else: ?>
+    <button type="button" class="hbtn exit top-exit" id="exitBtn" title="Exit (sign out)">
+      <svg class="hb-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+      <span class="hb-t"><small>Sign out</small><b>Exit</b></span>
+    </button>
+    <?php endif; ?>
+    <?php if (($page ?? '') === 'eod'): ?><h1 class="top-title"><?= e($title ?? '') ?></h1><?php endif; ?>
+    <?php else: ?>
     <h1 class="top-title"><?= e($title ?? '') ?></h1>
+    <?php endif; ?>
   </div>
   <div class="top-r">
-    <?php if (($page ?? '') !== 'pos'): ?><a class="btn" href="pos.php"><?= icon('cart') ?> Register</a><?php endif; ?>
+    <?php if (!in_array($page ?? '', ['pos', 'eod'], true)): ?><a class="btn" href="pos.php"><?= icon('cart') ?> Register</a><?php endif; ?>
+    <?php if (($page ?? '') === 'eod'): ?>
+    <?php /* Same navbar as the register. Order Type and Transaction History cannot be used here, so they are disabled. */ ?>
+    <button type="button" class="hbtn" disabled aria-disabled="true" title="Not available on the End of Day page">
+      <svg class="hb-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4zM3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+      <span class="hb-t"><small>Order Type</small><b>Dine-in</b></span>
+      <svg class="hb-c" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+    <button type="button" class="hbtn hist" disabled aria-disabled="true" title="Not available on the End of Day page">
+      <svg class="hb-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/></svg>
+      <span class="hb-t"><small>Register</small><b>Take Order</b></span>
+    </button>
+    <button type="button" class="hbtn hist" disabled aria-disabled="true" title="Not available on the End of Day page">
+      <svg class="hb-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>
+      <span class="hb-t"><small>View</small><b>Transaction History</b></span>
+    </button>
+    <?php endif; ?>
     <?php if (($page ?? '') === 'pos'): ?>
     <div class="ot" id="otWrap">
       <button type="button" class="hbtn" id="otBtn" aria-haspopup="true" aria-expanded="false" title="Order Type">
@@ -74,6 +105,10 @@ foreach ($sym as $id => $p) echo "<symbol id=\"i-$id\" viewBox=\"0 0 24 24\" fil
         <label class="ot-tbl" id="otTblWrap" hidden><span>Table</span><select id="otTable" class="in"></select></label>
       </div>
     </div>
+    <button type="button" class="hbtn hist" id="takeBtn" title="Take Order (back to the register)" aria-pressed="true">
+      <svg class="hb-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/></svg>
+      <span class="hb-t"><small>Register</small><b>Take Order</b></span>
+    </button>
     <button type="button" class="hbtn hist" id="histBtn" title="View Transaction History" aria-pressed="false">
       <svg class="hb-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>
       <span class="hb-t"><small>View</small><b>Transaction History</b></span>

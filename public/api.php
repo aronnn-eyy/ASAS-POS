@@ -22,6 +22,21 @@ function draft_dir_ready(): bool {
     if (!is_file($d . '/index.html')) @file_put_contents($d . '/index.html', '');
     return is_writable($d);
 }
+/* An order being punched in the register has status 'open' and already owns its order number. A cashier has at most one open order.
+   Open orders that are cleared / abandoned are marked VOID (not deleted) so the order number sequence keeps no silent gaps. */
+function void_user_open(string $reason, int $keep = 0): void {
+    if (!open_status()) return;
+    $hasTimes = history_cols(); $hasReason = void_reason_col();
+    foreach (qa("SELECT id FROM orders WHERE status='open' AND user_id=?", [(int)user()['id']]) as $r) {
+        if ((int)$r['id'] === $keep) continue;
+        $set = "status='void'"; $v = [];
+        if ($hasTimes) { $set .= ',voided_at=?,voided_by=?'; array_push($v, date('Y-m-d H:i:s'), user()['id']); }
+        if ($hasReason) { $set .= ',void_reason=?'; $v[] = cut($reason, 200); }
+        $v[] = (int)$r['id'];
+        db()->prepare("UPDATE orders SET $set WHERE id=? AND status='open'")->execute($v);
+    }
+}
+
 function draft_clean($d): array {
     $d = is_array($d) ? $d : [];
     $cart = [];
@@ -53,6 +68,8 @@ function draft_clean($d): array {
         'discAddress' => cut(trim((string)($d['discAddress'] ?? '')), 180),
         'discPeople' => $people,
         'note' => cut(trim((string)($d['note'] ?? '')), 250),
+        'startedAt' => max(0, (int)($d['startedAt'] ?? 0)),
+        'orderId' => max(0, (int)($d['orderId'] ?? 0)),
     ];
 }
 
@@ -62,6 +79,7 @@ if ($a === 'draft_load') {
         $j = json_decode((string)@file_get_contents($f), true);
         if (is_array($j) && (time() - (int)($j['saved_at'] ?? 0)) < 86400) $d = $j; else @unlink($f);
     }
+    void_user_open('Abandoned: the unsettled order was not continued', (int)($d['orderId'] ?? 0));
     out(['draft' => $d]);
 }
 if ($a === 'draft_save') {
@@ -72,7 +90,32 @@ if ($a === 'draft_save') {
     if (@file_put_contents(draft_file(), json_encode($c, JSON_UNESCAPED_UNICODE), LOCK_EX) === false) fail('Cannot write the temporary order file.', 500);
     out([]);
 }
-if ($a === 'draft_clear') { @unlink(draft_file()); out([]); }
+if ($a === 'draft_clear') { @unlink(draft_file()); void_user_open('Order cleared before payment'); out([]); }
+
+/* End of Day gate: the person closing the day enters their 6-digit PIN so the EOD report records who did it. */
+if ($a === 'eod_pin') {
+    // mode 'eod'   = End of Day report for the whole store: only a manager or the owner (admin) may open it.
+    // mode 'shift' = End my shift: any staff member, limited to their own sales, PIN must be their own.
+    require_once APP_PATH . '/pin.php';
+    pin_ready();
+    $mode = (($body['mode'] ?? 'shift') === 'eod') ? 'eod' : 'shift';
+    $isMgr = fn($role) => in_array($role, ['admin', 'manager'], true);
+    if (!q1("SELECT id FROM users WHERE pin IS NOT NULL AND active=1 LIMIT 1")) {   // no PINs set up yet: fall back to the signed-in user
+        if ($mode === 'eod' && !can_manage()) { audit('eod_denied', 'not a manager (no pins)'); fail('Only a manager or the owner can run End of Day. Use End my shift instead.', 403); }
+        $_SESSION['eod_auth'] = ['uid' => (int)user()['id'], 'name' => (string)(user()['name'] ?? user()['username'] ?? ''), 'at' => time(), 'mode' => $mode];
+        audit($mode === 'eod' ? 'eod_open' : 'shift_end_open', 'no pins configured');
+        out(['skip' => true, 'mode' => $mode]);
+    }
+    if (!pin_attempt()) { audit('eod_pin_locked', 'too many tries'); fail('Too many tries. Wait 5 minutes and try again.', 429); }
+    $u = pin_user((string)($body['pin'] ?? ''));
+    if (!$u) { audit('eod_pin_failed', 'wrong pin'); usleep(400000); fail('Wrong PIN. Try again.', 401); }
+    if ($mode === 'eod' && !$isMgr($u['role'] ?? '')) { audit('eod_denied', ($u['username'] ?? '') . ' is not a manager'); fail('Only a manager or the owner can run End of Day.', 403); }
+    if ($mode === 'shift' && (int)$u['id'] !== (int)user()['id']) { audit('shift_pin_mismatch', ($u['username'] ?? '') . ' pin on another account'); fail('That PIN is not yours. Enter your own PIN to end your shift.', 403); }
+    pin_attempt(true);
+    $_SESSION['eod_auth'] = ['uid' => (int)$u['id'], 'name' => (string)($u['name'] ?: $u['username']), 'at' => time(), 'mode' => $mode];
+    audit($mode === 'eod' ? 'eod_open' : 'shift_end_open', ($u['username'] ?? '') . ' (pin)');
+    out(['name' => $_SESSION['eod_auth']['name'], 'mode' => $mode]);
+}
 
 if ($a === 'products') {
     out([
@@ -84,28 +127,78 @@ if ($a === 'products') {
 if ($a === 'held') {
     out(['held' => qa("SELECT o.id,o.order_no,o.order_type,o.total,o.created_at,t.name tbl,(SELECT COALESCE(SUM(qty),0) FROM order_items WHERE order_id=o.id) n FROM orders o LEFT JOIN dining_tables t ON t.id=o.table_id WHERE o.status='held' ORDER BY o.id DESC")]);
 }
-if ($a === 'history') {
-    $lim = min(50, max(5, (int)($_GET['limit'] ?? 24)));
-    $filter = strtolower(trim((string)($_GET['filter'] ?? 'all')));
-    $sql = "SELECT o.id,o.order_no,o.order_type,o.total,o.status,o.method,o.created_at,u.name cashier,t.name tbl,(SELECT COALESCE(SUM(qty),0) FROM order_items WHERE order_id=o.id) n FROM orders o LEFT JOIN users u ON u.id=o.user_id LEFT JOIN dining_tables t ON t.id=o.table_id WHERE 1=1";
-    $par = [];
-    if ($filter === 'paid' || $filter === 'history') {
-        $sql .= " AND o.status='paid'";
-    } elseif ($filter === 'held' || $filter === 'open' || $filter === 'active') {
-        $sql .= " AND o.status='held'";
-    } elseif ($filter === 'void') {
-        $sql .= " AND o.status='void'";
-    } elseif ($filter === 'empty') {
-        $sql .= " AND (o.total<=0 OR NOT EXISTS (SELECT 1 FROM order_items oi WHERE oi.order_id=o.id AND oi.qty>0))";
+require APP_PATH . '/history.php';
+if ($a === 'history') history_list();
+if ($a === 'history_export') history_export();
+if ($a === 'history_report') history_report();
+if ($a === 'print_receipt') {
+    /* Receipt printed from Transaction History: the first print is the original; every further print must be
+       confirmed (reprint=true) and is labelled RE-PRINT (n) on the receipt. */
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') fail('Invalid request.', 405);
+    $id = (int)($body['id'] ?? 0);
+    $reprint = !empty($body['reprint']);
+    if (!print_cols()) fail('Receipt printing needs a small database update. Import database/add-print-columns.sql in phpMyAdmin, then try again.');
+    try {
+        $pdo->beginTransaction();
+        $o = q1("SELECT order_no,status,user_id,print_count FROM orders WHERE id=? FOR UPDATE", [$id]);
+        if (!$o) { $pdo->rollBack(); fail('Transaction not found.', 404); }
+        if (!can_manage() && (int)$o['user_id'] !== (int)user()['id']) { $pdo->rollBack(); fail('Not allowed.', 403); }
+        if ($o['status'] === 'void') { $pdo->rollBack(); fail('This transaction is voided. A voided receipt cannot be printed.'); }
+        if ($o['status'] !== 'paid') { $pdo->rollBack(); fail('Open / held orders have no receipt yet. Complete the payment first.'); }
+        $n = (int)$o['print_count'];
+        if ($n > 0 && !$reprint) { $pdo->rollBack(); fail('This receipt was already printed ' . $n . ' time' . ($n === 1 ? '' : 's') . '. Confirm to print it again as RE-PRINT (' . $n . ').', 409); }
+        $pdo->prepare("UPDATE orders SET print_count=print_count+1, last_printed_at=?, last_printed_by=? WHERE id=?")->execute([date('Y-m-d H:i:s'), user()['id'], $id]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        app_log($e, 'print');
+        fail('Could not record the print. Details were saved to the private log.', 500);
     }
-    // else 'all' — paid + held + void
-    if (!can_manage()) { $sql .= " AND o.user_id=?"; $par[] = user()['id']; }
-    $sql .= " ORDER BY o.id DESC LIMIT $lim";
-    out(['orders' => qa($sql, $par), 'filter' => $filter]);
+    audit($n > 0 ? 'receipt_reprint' : 'receipt_print', $o['order_no'] . ' copy ' . $n);
+    out(['id' => $id, 'order_no' => $o['order_no'], 'copy' => $n]);   // copy 0 = original, 1 = RE-PRINT (1), ...
+}
+if ($a === 'void_open') {   // an unsettled receipt voided in the register: nothing is saved, only the audit log keeps the reason
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') fail('Invalid request.', 405);
+    $reason = cut(trim(preg_replace('/[\x00-\x1F\x7F]+/', ' ', (string)($body['reason'] ?? ''))), 200);
+    if ($reason === '') fail('Enter the reason for voiding.');
+    audit('receipt_void_open', (int)($body['count'] ?? 0) . ' items ' . round((float)($body['total'] ?? 0), 2) . ' reason: ' . $reason);
+    void_user_open('Receipt voided: ' . $reason);   // the open order keeps its number and is marked VOID with the reason
+    out([]);
+}
+if ($a === 'void_order') {
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') fail('Invalid request.', 405);
+    if (!can_manage()) { audit('void_denied', 'not a manager'); fail('Only a manager or the owner can void a transaction.', 403); }
+    $id = (int)($body['id'] ?? 0);
+    $reason = cut(trim(preg_replace('/[\x00-\x1F\x7F]+/', ' ', (string)($body['reason'] ?? ''))), 200);
+    if ($reason === '') fail('Enter the reason for voiding.');
+    open_status();
+    $hasTimes = history_cols();   // before the transaction: ALTER TABLE commits implicitly
+    $hasReason = void_reason_col();
+    try {
+        $pdo->beginTransaction();
+        $o = q1("SELECT order_no,status,total FROM orders WHERE id=? FOR UPDATE", [$id]);
+        if (!$o) { $pdo->rollBack(); fail('Transaction not found.', 404); }
+        if ($o['status'] === 'void') { $pdo->rollBack(); fail('This transaction is already voided.'); }
+        if (!in_array($o['status'], ['paid', 'held', 'open'], true)) { $pdo->rollBack(); fail('Only a paid, held or open transaction can be voided.'); }
+        if ($hasTimes) $pdo->prepare("UPDATE orders SET status='void', voided_at=?, voided_by=? WHERE id=?")->execute([date('Y-m-d H:i:s'), user()['id'], $id]);
+        else $pdo->prepare("UPDATE orders SET status='void' WHERE id=?")->execute([$id]);
+        if ($hasReason) $pdo->prepare("UPDATE orders SET void_reason=? WHERE id=?")->execute([$reason, $id]);
+        if ($o['status'] === 'paid')   // a held order never took stock, so only paid sales return it
+            $pdo->prepare("UPDATE products p JOIN order_items oi ON oi.product_id=p.id SET p.stock=p.stock+oi.qty WHERE oi.order_id=? AND p.track_stock=1")->execute([$id]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        app_log($e, 'void');
+        fail('Could not void this transaction. Details were saved to the private log.', 500);
+    }
+    audit('order_void', $o['order_no'] . ' ' . $o['total'] . ' reason: ' . $reason);
+    out(['id' => $id, 'order_no' => $o['order_no']]);
 }
 if ($a === 'order_detail') {
     $id = (int)($_GET['id'] ?? 0);
-    $o = q1("SELECT o.id,o.order_no,o.order_type,o.total,o.subtotal,o.discount,o.tax,o.status,o.method,o.paid,o.change_amt,o.note,o.created_at,u.name cashier,t.name tbl FROM orders o LEFT JOIN users u ON u.id=o.user_id LEFT JOIN dining_tables t ON t.id=o.table_id WHERE o.id=?", [$id]);
+    [$timeSel, $timeJoin] = history_time_sql();
+    $pSel = print_cols() ? 'o.print_count,o.last_printed_at,' : '';
+    $o = q1("SELECT o.id,o.order_no,o.order_type,o.total,o.subtotal,o.discount,o.tax,o.status,o.method,o.paid,o.change_amt,o.note,o.created_at,$pSel$timeSel,u.name cashier,t.name tbl FROM orders o LEFT JOIN users u ON u.id=o.user_id LEFT JOIN dining_tables t ON t.id=o.table_id $timeJoin WHERE o.id=?", [$id]);
     if (!$o) fail('Order not found.', 404);
     if (!can_manage() && (int)(q1("SELECT user_id FROM orders WHERE id=?", [$id])['user_id'] ?? 0) !== (int)user()['id']) fail('Not allowed.', 403);
     $items = qa("SELECT id,product_id,name,price,qty,total" . (mods_col() ? ",mods" : "") . " FROM order_items WHERE order_id=? ORDER BY id", [$id]);
@@ -113,21 +206,29 @@ if ($a === 'order_detail') {
     out(['order' => $o, 'items' => $items]);
 }
 if ($a === 'resume') {
+    open_status();
     $id = (int)($_GET['id'] ?? 0);
-    $o = q1("SELECT order_type,table_id,disc_type,disc_val,note" . (disc_cols() ? ',disc_code,disc_id,disc_name,disc_details' : '') . " FROM orders WHERE id=? AND status='held'", [$id]);
+    $ageSql = history_cols() ? ',TIMESTAMPDIFF(SECOND, COALESCE(ordered_at, created_at), NOW()) age' : ',TIMESTAMPDIFF(SECOND, created_at, NOW()) age';
+    $o = q1("SELECT id,order_no,order_type,table_id,disc_type,disc_val,note$ageSql" . (disc_cols() ? ',disc_code,disc_id,disc_name,disc_details' : '') . " FROM orders WHERE id=? AND status='held'", [$id]);
     if (!$o) fail('Held order not found.', 404);
     $items = qa("SELECT product_id id, qty, price, total" . (mods_col() ? ",mods" : "") . " FROM order_items WHERE order_id=?", [$id]);
-    $pdo->prepare("DELETE FROM orders WHERE id=?")->execute([$id]);
+    // the held order goes back to OPEN and keeps its order number (it is no longer deleted and re-created)
+    $pdo->prepare("UPDATE orders SET status='open', user_id=? WHERE id=? AND status='held'")->execute([user()['id'], $id]);
     out(['order' => $o, 'items' => $items]);
 }
 if ($a === 'delete_held') {
     $pdo->prepare("DELETE FROM orders WHERE id=? AND status='held'")->execute([(int)($body['id'] ?? 0)]);
     out([]);
 }
-if ($a === 'checkout' || $a === 'hold') {
-    $hold = $a === 'hold';
+if ($a === 'checkout' || $a === 'hold' || $a === 'open_save') {
+    $mode = $a === 'hold' ? 'held' : ($a === 'open_save' ? 'open' : 'paid');
+    $hold = $mode !== 'paid';   // held and open orders take no payment and no stock
+    open_status();
     $hasDisc = disc_cols();   // before the transaction: ALTER TABLE commits implicitly
     $hasMods = mods_col();
+    $hasTimes = history_cols();
+    // seconds since the first item was added (sent as an age so the till's clock setting does not matter)
+    $age = min(30 * 86400, max(0, (int)($body['order_age'] ?? 0)));
     $reqMethod = $hold ? 'cash' : (string)($body['method'] ?? 'cash');
     $isMulti = $reqMethod === 'multi';
     if (!in_array($reqMethod, ['cash', 'card', 'ewallet'], true) && ($isMulti || isset(pay_methods()[$reqMethod])) && (!pay_method_cols() || ($isMulti && !pay_lines_table())))
@@ -222,12 +323,27 @@ if ($a === 'checkout' || $a === 'hold') {
         }
         $cols = 'order_no,user_id,order_type,table_id,subtotal,disc_type,disc_val,discount,tax,total,paid,change_amt,method,status,note';
         $ph = '?,?,?,?,?,?,?,?,?,?,?,?,?,?,?';
-        $vals = [uniqid('T'), user()['id'], $type, $tableId, $sub, $dt, $dv, $disc, $tax, $total, $paid, $change, $method, $hold ? 'held' : 'paid', $note];
+        $vals = [uniqid('T'), user()['id'], $type, $tableId, $sub, $dt, $dv, $disc, $tax, $total, $paid, $change, $method, $mode, $note];
         if ($hasDisc) { $cols .= ',disc_code,disc_id,disc_name,vat_exempt,disc_details'; $ph .= ',?,?,?,?,?'; array_push($vals, $pr ? $code : null, $pr && $did !== '' ? $did : null, $pr && $dname !== '' ? $dname : null, $vex, $pr && $details ? json_encode($details, JSON_UNESCAPED_UNICODE) : null); }
-        $pdo->prepare("INSERT INTO orders ($cols) VALUES ($ph)")->execute($vals);
-        $oid = (int)$pdo->lastInsertId();
-        $no = ($hold ? 'H' : 'S') . date('ymd') . '-' . str_pad((string)$oid, 5, '0', STR_PAD_LEFT);
-        $pdo->prepare("UPDATE orders SET order_no=? WHERE id=?")->execute([$no, $oid]);
+        if ($hasTimes) { $cols .= ',ordered_at,paid_at'; $ph .= ',?,?'; array_push($vals, date('Y-m-d H:i:s', time() - $age), $hold ? null : date('Y-m-d H:i:s')); }
+        // The order already opened in the register (same cashier) is updated and keeps its order number; otherwise a new one is created.
+        $ex = [];
+        $exId = (int)($body['order_id'] ?? 0);
+        if ($exId) $ex = q1("SELECT id,order_no FROM orders WHERE id=? AND status='open' AND user_id=? FOR UPDATE", [$exId, user()['id']]);
+        if ($ex) {
+            $oid = (int)$ex['id']; $no = $ex['order_no'];
+            $set = []; $uv = [];
+            foreach (explode(',', $cols) as $i => $c) { if ($c === 'order_no' || $c === 'ordered_at') continue; $set[] = "$c=?"; $uv[] = $vals[$i]; }
+            $uv[] = $oid;
+            $pdo->prepare("UPDATE orders SET " . implode(',', $set) . " WHERE id=?")->execute($uv);
+            $pdo->prepare("DELETE FROM order_items WHERE order_id=?")->execute([$oid]);
+            try { $pdo->prepare("DELETE FROM order_payments WHERE order_id=?")->execute([$oid]); } catch (Throwable $e) { /* split-payment table not installed yet */ }
+        } else {
+            $pdo->prepare("INSERT INTO orders ($cols) VALUES ($ph)")->execute($vals);
+            $oid = (int)$pdo->lastInsertId();
+            $no = 'S' . date('ymd') . '-' . str_pad((string)$oid, 5, '0', STR_PAD_LEFT);   // one unique number for the whole life of the order (open > hold > paid)
+            $pdo->prepare("UPDATE orders SET order_no=? WHERE id=?")->execute([$no, $oid]);
+        }
         $ii = $pdo->prepare($hasMods ? "INSERT INTO order_items (order_id,product_id,name,price,cost,qty,total,mods) VALUES (?,?,?,?,?,?,?,?)" : "INSERT INTO order_items (order_id,product_id,name,price,cost,qty,total) VALUES (?,?,?,?,?,?,?)");
         $sd = $pdo->prepare("UPDATE products SET stock=stock-? WHERE id=? AND track_stock=1");
         foreach ($lines as [$p, $q, $lt, $mj]) {
@@ -236,6 +352,7 @@ if ($a === 'checkout' || $a === 'hold') {
         }
         foreach ($payLines as [$pm, $pa]) $pdo->prepare("INSERT INTO order_payments (order_id,method,amount) VALUES (?,?,?)")->execute([$oid, $pm, $pa]);
         $pdo->commit();
+        if ($mode === 'open' && !$ex) void_user_open('Replaced by a newer open order', $oid);   // a cashier keeps one open order only
         out(['id' => $oid, 'order_no' => $no, 'total' => $total, 'change' => $change]);
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
