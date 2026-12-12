@@ -21,8 +21,9 @@ function history_where(): array {
     elseif ($filter === 'held') $w .= " AND o.status='held'";
     elseif ($filter === 'open') $w .= " AND o.status='open'";
     elseif ($filter === 'active') $w .= " AND o.status IN ('held','open')";
-    elseif ($filter === 'void') $w .= " AND o.status='void'";
-    elseif ($filter === 'empty') $w .= " AND (o.total<=0 OR NOT EXISTS (SELECT 1 FROM order_items oi WHERE oi.order_id=o.id AND oi.qty>0))";
+    elseif ($filter === 'void') $w .= " AND o.status='void' AND EXISTS (SELECT 1 FROM order_items oi WHERE oi.order_id=o.id AND oi.qty>0)";   // voided with items
+    elseif ($filter === 'void_empty') $w .= " AND o.status='void' AND NOT EXISTS (SELECT 1 FROM order_items oi WHERE oi.order_id=o.id AND oi.qty>0)";   // voided while empty (no items)
+    elseif ($filter === 'empty') $w .= " AND o.status<>'void' AND (o.total<=0 OR NOT EXISTS (SELECT 1 FROM order_items oi WHERE oi.order_id=o.id AND oi.qty>0))";
 
     $valid = fn($d) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$d) ? (string)$d : '';
     $today = date('Y-m-d'); $from = ''; $to = '';
@@ -41,6 +42,9 @@ function history_where(): array {
         if (pay_lines_table()) { $w .= " AND (o.method=? OR EXISTS (SELECT 1 FROM order_payments op WHERE op.order_id=o.id AND op.method=?))"; array_push($p, $method, $method); }
         else { $w .= " AND o.method=?"; $p[] = $method; }
     }
+    // order type (Dine In / Take Out / Delivery / GrabFood / Foodpanda): works with every status filter, including Hold
+    $otype = (string)($_GET['otype'] ?? '');
+    if ($otype !== '' && in_array($otype, order_types(), true)) { $w .= " AND o.order_type=?"; $p[] = $otype; }
     // search: order no., cashier, table, remarks, item name or exact amount
     $q = trim(mb_substr((string)($_GET['q'] ?? ''), 0, 60));
     if ($q !== '') {

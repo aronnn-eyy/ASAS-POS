@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#23272e">
+<meta name="robots" content="noindex">
+<title>Offline · ASAS POS</title>
+<link rel="icon" type="image/png" href="assets/img/icons/favicon-32.png">
+<style>
+  :root{--ink:#1b2430;--mut:#5d6b7c;--blue:#0a7fe0;--bg:#f7f9ff;--card:#fff;--line:#e3e9f3}
+  @media (prefers-color-scheme:dark){:root{--ink:#eef2f8;--mut:#9aa8ba;--bg:#14181e;--card:#1c222b;--line:#2a323d}}
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);
+    display:grid;place-items:center;padding:24px;-webkit-user-select:none;user-select:none}
+  main{width:min(460px,100%);background:var(--card);border:1px solid var(--line);border-radius:22px;padding:34px 28px 26px;
+    text-align:center;box-shadow:0 18px 50px rgba(20,40,80,.10)}
+  img{width:120px;height:auto;display:block;margin:0 auto 14px}
+  h1{margin:0 0 4px;font-size:26px;letter-spacing:.14em}
+  h1 b{color:var(--blue)}
+  .state{display:inline-flex;align-items:center;gap:8px;margin:14px 0 10px;padding:6px 14px;border-radius:999px;
+    background:rgba(224,70,70,.12);color:#d23c3c;font-weight:700;font-size:14px}
+  .state i{width:9px;height:9px;border-radius:50%;background:currentColor;animation:p 1.4s infinite}
+  .state.up{background:rgba(25,160,100,.14);color:#12935a}.state.up i{animation:none}
+  @keyframes p{50%{opacity:.25}}
+  p{margin:0 0 18px;line-height:1.55;color:var(--mut);font-size:15px}
+  ul{list-style:none;padding:0;margin:0 0 22px;text-align:left;font-size:14px;color:var(--mut)}
+  li{padding:9px 12px;border-top:1px solid var(--line)}li:first-child{border-top:0}
+  li b{color:var(--ink)}
+  button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:13px 26px;background:var(--blue);color:#fff;cursor:pointer;min-width:180px}
+  button:disabled{opacity:.6;cursor:wait}
+  small{display:block;margin-top:16px;color:var(--mut);font-size:12px}
+</style>
+</head>
+<body>
+<main>
+  <img src="assets/img/logo-clear.png" alt="ASAS Development">
+  <h1>ASAS <b>POS</b></h1>
+  <div class="state" id="state" role="status" aria-live="polite"><i></i><span id="stateText">POS server unreachable</span></div>
+  <p>This device cannot reach the POS server right now, so the register is paused. It reconnects by itself as soon as the server is back.</p>
+  <ul>
+    <li><b>Check</b> that Apache and MySQL are running (XAMPP) or that this device is on the shop Wi-Fi.</li>
+    <li><b>Sales</b> are recorded only after the server confirms them.</li>
+  </ul>
+  <button type="button" id="retry">Try again</button>
+  <small id="last">Checking…</small>
+</main>
+<script src="assets/js/offline.js"></script>
+</body>
+</html>

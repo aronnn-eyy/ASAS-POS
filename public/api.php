@@ -58,7 +58,7 @@ function draft_clean($d): array {
     }
     return [
         'cart' => $cart,
-        'type' => in_array($d['type'] ?? '', ['dine_in', 'takeaway', 'walkin'], true) ? $d['type'] : 'walkin',
+        'type' => in_array($d['type'] ?? '', order_types(), true) ? $d['type'] : 'walkin',
         'table' => cut(trim((string)($d['table'] ?? '')), 10),
         'discT' => ($d['discT'] ?? '') === 'pct' ? 'pct' : 'amt',
         'discV' => max(0, (float)($d['discV'] ?? 0)),
@@ -118,9 +118,10 @@ if ($a === 'eod_pin') {
 }
 
 if ($a === 'products') {
+    $hasSub = cat_cols();
     out([
         'products' => qa("SELECT id,category_id,sku,barcode,name,price,stock,track_stock,icon,image FROM products WHERE active=1 ORDER BY name"),
-        'categories' => qa("SELECT id,name FROM categories ORDER BY name"),
+        'categories' => qa($hasSub ? "SELECT id,name,parent_id,main_label,for_product_id FROM categories ORDER BY name" : "SELECT id,name FROM categories ORDER BY name"),
         'tables' => qa("SELECT id,name FROM dining_tables ORDER BY id"),
     ]);
 }
@@ -161,8 +162,9 @@ if ($a === 'void_open') {   // an unsettled receipt voided in the register: noth
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') fail('Invalid request.', 405);
     $reason = cut(trim(preg_replace('/[\x00-\x1F\x7F]+/', ' ', (string)($body['reason'] ?? ''))), 200);
     if ($reason === '') fail('Enter the reason for voiding.');
-    audit('receipt_void_open', (int)($body['count'] ?? 0) . ' items ' . round((float)($body['total'] ?? 0), 2) . ' reason: ' . $reason);
-    void_user_open('Receipt voided: ' . $reason);   // the open order keeps its number and is marked VOID with the reason
+    $isEmpty = (int)($body['count'] ?? 0) === 0;   // an empty open transaction (order type picked, no items): recorded as VOID EMPTY
+    audit($isEmpty ? 'empty_void_open' : 'receipt_void_open', (int)($body['count'] ?? 0) . ' items ' . round((float)($body['total'] ?? 0), 2) . ' reason: ' . $reason);
+    void_user_open(($isEmpty ? 'Empty transaction voided: ' : 'Receipt voided: ') . $reason);   // the open order keeps its number and is marked VOID with the reason
     out([]);
 }
 if ($a === 'void_order') {
@@ -227,6 +229,7 @@ if ($a === 'checkout' || $a === 'hold' || $a === 'open_save') {
     $hasDisc = disc_cols();   // before the transaction: ALTER TABLE commits implicitly
     $hasMods = mods_col();
     $hasTimes = history_cols();
+    $hasTypes = order_type_cols();   // also before the transaction
     // seconds since the first item was added (sent as an age so the till's clock setting does not matter)
     $age = min(30 * 86400, max(0, (int)($body['order_age'] ?? 0)));
     $reqMethod = $hold ? 'cash' : (string)($body['method'] ?? 'cash');
@@ -244,8 +247,10 @@ if ($a === 'checkout' || $a === 'hold' || $a === 'open_save') {
             if ($mm) $md[$id] = $mm;
         }
     }
-    if (!$qty) fail('The cart is empty.');
-    $type = in_array($body['order_type'] ?? '', ['dine_in', 'takeaway', 'walkin'], true) ? $body['order_type'] : 'walkin';
+    if (!$qty && $mode !== 'open') fail('The cart is empty.');   // an OPEN order may be empty: it is created as soon as the order type is picked
+    $type = in_array($body['order_type'] ?? '', order_types(), true) ? $body['order_type'] : 'walkin';
+    if (!$hasTypes && !in_array($type, ['dine_in', 'takeaway', 'walkin'], true))
+        fail('Delivery, Foodpanda and GrabFood need a small database update. Import database/add-order-types.sql in phpMyAdmin, then try again.');
     $tableId = $type === 'dine_in' && !empty($body['table_id']) ? (int)$body['table_id'] : null;
     $dt = ($body['disc_type'] ?? 'amt') === 'pct' ? 'pct' : 'amt';
     $dv = max(0, (float)($body['disc_val'] ?? 0));
@@ -266,11 +271,13 @@ if ($a === 'checkout' || $a === 'hold' || $a === 'open_save') {
     try {
         $pdo->beginTransaction();
         $ids = array_keys($qty);
-        $in = implode(',', array_fill(0, count($ids), '?'));
-        $st = $pdo->prepare("SELECT * FROM products WHERE id IN ($in) AND active=1 FOR UPDATE");
-        $st->execute($ids);
         $prods = [];
-        foreach ($st as $p) $prods[$p['id']] = $p;
+        if ($ids) {   // an empty open order has no products to look up
+            $in = implode(',', array_fill(0, count($ids), '?'));
+            $st = $pdo->prepare("SELECT * FROM products WHERE id IN ($in) AND active=1 FOR UPDATE");
+            $st->execute($ids);
+            foreach ($st as $p) $prods[$p['id']] = $p;
+        }
         $sub = 0; $itemD = 0; $lines = [];
         foreach ($qty as $id => $q) {
             $p = $prods[$id] ?? null;

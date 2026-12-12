@@ -16,11 +16,21 @@ $flash = flash();
 ?><!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#23272e">
 <title><?= e($title ?? 'ASAS POS') ?> · ASAS POS</title>
 <link rel="icon" type="image/png" href="assets/img/mark-clear.png">
-<link rel="stylesheet" href="assets/css/app.css?v=eod-20261214c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/img/icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/img/icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="assets/img/icons/favicon-16.png">
+<meta name="application-name" content="ASAS POS">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ASAS POS">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="format-detection" content="telephone=no">
+<link rel="stylesheet" href="assets/css/app.css?v=qs-20261217p">
 <script nonce="<?= csp_nonce() ?>">document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light')</script>
 </head>
 <body class="<?= e($bodyClass ?? '') ?>">
@@ -80,12 +90,8 @@ foreach ($sym as $id => $p) echo "<symbol id=\"i-$id\" viewBox=\"0 0 24 24\" fil
     <?php /* Same navbar as the register. Order Type and Transaction History cannot be used here, so they are disabled. */ ?>
     <button type="button" class="hbtn" disabled aria-disabled="true" title="Not available on the End of Day page">
       <svg class="hb-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4zM3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
-      <span class="hb-t"><small>Order Type</small><b>Dine-in</b></span>
+      <span class="hb-t"><small>Order Type</small><b>Dine In</b></span>
       <svg class="hb-c" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-    </button>
-    <button type="button" class="hbtn hist" disabled aria-disabled="true" title="Not available on the End of Day page">
-      <svg class="hb-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/></svg>
-      <span class="hb-t"><small>Register</small><b>Take Order</b></span>
     </button>
     <button type="button" class="hbtn hist" disabled aria-disabled="true" title="Not available on the End of Day page">
       <svg class="hb-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>
@@ -93,22 +99,18 @@ foreach ($sym as $id => $p) echo "<symbol id=\"i-$id\" viewBox=\"0 0 24 24\" fil
     </button>
     <?php endif; ?>
     <?php if (($page ?? '') === 'pos'): ?>
-    <div class="ot" id="otWrap">
-      <button type="button" class="hbtn" id="otBtn" aria-haspopup="true" aria-expanded="false" title="Order Type">
+    <div class="ot-wrap">
+      <button type="button" class="hbtn hist" id="otBtn" title="Order Type: choose Dine In, Take Out or Delivery" aria-haspopup="true" aria-expanded="false" aria-controls="otMenu">
         <svg class="hb-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4zM3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
-        <span class="hb-t"><small>Order Type</small><b id="otLabel">Dine-in</b></span>
+        <span class="hb-t"><small>Order Type</small><b id="otLabel">Dine In</b></span>
         <svg class="hb-c" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
       </button>
-      <div class="ot-menu" id="otMenu" hidden>
-        <div class="ot-h">Order Type</div>
+      <div class="ot-menu" id="otMenu" role="menu" aria-label="Order type" hidden>
+        <div class="ot-h">Order type</div>
         <div class="ot-opts" id="otOpts"></div>
-        <label class="ot-tbl" id="otTblWrap" hidden><span>Table</span><select id="otTable" class="in"></select></label>
+        <label class="ot-tbl" id="otTblWrap" hidden>Table<select class="in" id="otTable"></select></label>
       </div>
     </div>
-    <button type="button" class="hbtn hist" id="takeBtn" title="Take Order (back to the register)" aria-pressed="true">
-      <svg class="hb-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/></svg>
-      <span class="hb-t"><small>Register</small><b>Take Order</b></span>
-    </button>
     <button type="button" class="hbtn hist" id="histBtn" title="View Transaction History" aria-pressed="false">
       <svg class="hb-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>
       <span class="hb-t"><small>View</small><b>Transaction History</b></span>

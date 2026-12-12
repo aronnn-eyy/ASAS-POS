@@ -66,6 +66,9 @@ require APP_PATH . '/views/header.php';
       <button type="button" class="act-nav-btn" id="actPrev" aria-label="Previous actions">Previous</button>
     </div>
   </aside>
+  <button type="button" class="rail-tab" id="railTab" aria-controls="actRail" aria-expanded="true" title="Hide actions" aria-label="Hide register actions" hidden>
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+  </button>
   <div class="split-pop" id="splitPop" role="menu" aria-label="Split options" hidden>
     <div class="split-opts">
       <button type="button" class="split-opt" role="menuitem" data-soon="SPLIT PAYMENT"><svg class="ab-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M12 5v14"/></svg><span>SPLIT PAYMENT</span></button>
@@ -75,9 +78,22 @@ require APP_PATH . '/views/header.php';
   </div>
   <section class="catalog">
     <div class="tools">
-      <div class="search"><?= icon('search') ?><input id="q" class="in" placeholder="Search item, SKU or scan barcode (F2)" autocomplete="off" inputmode="search"></div>
+      <div class="search"><?= icon('search') ?><input id="q" class="in" placeholder="Search item, SKU or scan barcode (F2)" autocomplete="off" inputmode="search"><button type="button" class="search-clear" id="qClear" aria-label="Clear search" title="Clear search" hidden>CLEAR</button></div>
       <button class="btn" id="newOrderBtn" type="button" title="Put this order on hold and start a new order for the next customer"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>New Order</span></button>
-      <button class="btn" id="heldBtn"><?= icon('pause') ?><span>Held</span> <span class="pill" id="heldCount" hidden>0</span></button>
+      <button class="btn" id="heldBtn" disabled title="No held orders"><?= icon('pause') ?><span>Held</span> <span class="pill" id="heldCount" hidden>0</span></button>
+      <button class="btn" id="listBtn" type="button" aria-pressed="false" title="View all items as a list"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span id="listBtnT">All Items</span></button>
+    </div>
+    <div class="qs-start" id="qsStart" hidden>
+      <div class="qs-wrap">
+        <div class="qs-h" id="qsHead"><h2 id="qsTitle">New order</h2><p id="qsSub">Choose how the customer is taking the order <span class="qs-hint">· press 1&ndash;5</span></p></div>
+        <div class="qs-body" id="qsBody">
+          <button type="button" class="qs-tile qs-c-din" data-qs="dine_in"><span class="qs-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10"/><path d="M17 3c-2 1.5-3 4-3 7h3v11"/></svg></span><span class="qs-tx"><b>DINE IN</b><small>Customer eats in the store</small></span><kbd class="qs-k" aria-hidden="true">1</kbd></button>
+          <button type="button" class="qs-tile qs-c-tak" data-qs="takeaway"><span class="qs-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h12l-1 12H7z"/><path d="M9 8a3 3 0 0 1 6 0"/><path d="M9.5 13v2M14.5 13v2"/></svg></span><span class="qs-tx"><b>TAKE OUT</b><small>Customer takes the order away</small></span><kbd class="qs-k" aria-hidden="true">2</kbd></button>
+          <button type="button" class="qs-tile qs-c-del" data-qs="delivery"><span class="qs-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="17" r="2.5"/><circle cx="18" cy="17" r="2.5"/><path d="M8.5 17H14l2-6h-4M12 11 10 7H7"/></svg></span><span class="qs-tx"><b>DELIVERY</b><small>Own rider or direct delivery</small></span><kbd class="qs-k" aria-hidden="true">3</kbd></button>
+          <button type="button" class="qs-tile qs-c-gf" data-qs="grabfood"><span class="qs-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15a8 8 0 0 1 16 0z"/><path d="M3 19h18M12 7V5"/></svg></span><span class="qs-tx"><b>GRAB FOOD</b><small>Order from the Grab app</small></span><kbd class="qs-k" aria-hidden="true">4</kbd></button>
+          <button type="button" class="qs-tile qs-c-fp" data-qs="foodpanda"><span class="qs-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7"/><circle cx="7" cy="6.5" r="2.2"/><circle cx="17" cy="6.5" r="2.2"/><circle cx="9.5" cy="12.5" r="1"/><circle cx="14.5" cy="12.5" r="1"/><path d="M10.5 16.2h3"/></svg></span><span class="qs-tx"><b>FOOD PANDA</b><small>Order from the Foodpanda app</small></span><kbd class="qs-k" aria-hidden="true">5</kbd></button>
+        </div>
+      </div>
     </div>
     <div class="chipbar" id="chipBar">
       <button type="button" class="cb-arrow" id="chipL" aria-label="Scroll categories left" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
@@ -109,6 +125,16 @@ require APP_PATH . '/views/header.php';
     <div class="cart-note"><input id="note" class="in" placeholder="Remarks (appears on the receipt)" maxlength="250" aria-label="Remarks"><button type="button" class="btn md-btn" id="modBtn" title="Add modifiers to an item (Less sugar, No ice…)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10"/><path d="M18 7h2"/><circle cx="16" cy="7" r="2"/><path d="M4 17h2"/><path d="M10 17h10"/><circle cx="8" cy="17" r="2"/></svg><span>Modifier</span></button></div>
     <div class="bill-no idle" id="bcOrderNo"><span class="bn-l">Order No.</span><b class="bn-v">—</b><span class="st st-idle">No order</span></div>
     <div class="lines" id="lines"></div>
+    <section class="ip" id="itemPanel" aria-label="Selected item options" hidden>
+      <div class="ip-h"><div class="ip-t"><b id="ipName"></b><small id="ipSub"></small></div><button type="button" class="icon-btn" id="ipClose" aria-label="Close item options"><?= icon('x') ?></button></div>
+      <div class="ip-body">
+        <div class="ip-r"><span class="ip-l">Qty</span><div class="ip-q"><button type="button" id="ipDec" aria-label="Less">&minus;</button><input id="ipQty" class="in" type="number" min="1" step="1" inputmode="numeric" aria-label="Quantity"><button type="button" id="ipInc" aria-label="More">+</button></div><span class="ip-tot num" id="ipTot"></span></div>
+        <div class="ip-s"><span class="ip-l">Modifiers</span><div class="md-sel" id="ipSel" aria-live="polite"></div><div class="md-chips" id="ipChips"></div>
+          <div class="md-add"><input id="ipCustom" class="in" maxlength="40" placeholder="Custom modifier, e.g. Less ice, no straw" autocomplete="off" aria-label="Custom modifier"><button type="button" class="btn" id="ipAdd">Add</button></div>
+          <div class="ip-sug" id="ipSug" aria-live="polite"></div></div>
+        <div class="ip-d"><span class="ip-l">Item discount</span><div class="ip-seg" id="ipDT" role="group" aria-label="Discount type"><button type="button" data-t="amt"><?= e(setting('currency', '₱')) ?></button><button type="button" data-t="pct">%</button></div><input id="ipDV" class="in" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" aria-label="Discount amount"><button type="button" class="btn danger" id="ipDX" hidden>Clear</button></div>
+      </div>
+    </section>
     <div class="cart-f">
       <div class="tot"><span>Subtotal</span><span id="sub"></span></div>
       <div class="tot" id="vexRow" hidden><span id="vexL">VAT exemption</span><span id="vex"></span></div>
@@ -176,33 +202,6 @@ require APP_PATH . '/views/header.php';
   <div class="sheet-f"><button class="btn danger" id="discClear" type="button">Clear</button><button class="btn pri" id="discSave" type="button" style="min-width:120px">Save</button></div>
 </div></div>
 
-<div class="modal" id="itemModal"><div class="sheet" style="width:min(460px,100%)">
-  <div class="sheet-h"><h2>Configure item</h2><button class="icon-btn" data-close aria-label="Close"><?= icon('x') ?></button></div>
-  <div class="dm-form">
-    <label>Item in the cart<select id="idItem" class="in"></select></label>
-    <label>Quantity<input id="idQ" class="in" type="number" min="1" step="1" inputmode="numeric"></label>
-    <div class="dm-row">
-      <label>Type<select id="idT" class="in"><option value="amt"><?= e(setting('currency', '₱')) ?> off</option><option value="pct">% off</option></select></label>
-      <label>Discount<input id="idV" class="in" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></label>
-    </div>
-    <div class="dm-prev" id="idPrev"></div>
-  </div>
-  <div class="sheet-f"><button class="btn danger" id="idRemove" hidden>Remove discount</button><button class="btn" data-close>Cancel</button><button class="btn pri" id="idApply" style="min-width:120px">Apply</button></div>
-</div></div>
-
-<div class="modal" id="modModal"><div class="sheet" style="width:min(500px,100%)">
-  <div class="sheet-h"><h2>Item modifiers</h2><button class="icon-btn" data-close aria-label="Close"><?= icon('x') ?></button></div>
-  <div class="dm-form">
-    <label>Item in the cart<select id="mdItem" class="in"></select></label>
-    <div class="md-chips" id="mdChips"></div>
-    <label>Custom note
-      <div class="md-add"><input id="mdCustom" class="in" maxlength="40" placeholder="e.g. Less ice, no straw" autocomplete="off"><button type="button" class="btn" id="mdAddC">Add</button></div>
-    </label>
-    <div class="md-sel" id="mdSel" aria-live="polite"></div>
-  </div>
-  <div class="sheet-f"><button class="btn danger" id="mdClear">Clear item</button><button class="btn" data-close>Cancel</button><button class="btn pri" id="mdApply" style="min-width:120px">Apply</button></div>
-</div></div>
-
 <div class="modal" id="exitModal"><div class="sheet" style="width:min(440px,100%)">
   <div class="exit-opts" id="exitOpts">
     <button type="button" class="exit-opt" data-ex="eod"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><?php if (can_manage()): ?><span><b>Exit to EOD page</b><small>Open the End of Day report</small></span><?php else: ?><span><b>End my shift</b><small>Review your sales, then sign out</small></span><?php endif; ?></button>
@@ -254,5 +253,5 @@ $cfg = [
     'mode' => setting('mode', 'both'), 'low' => (int)setting('low_stock', 5),
     'disc' => array_map(fn($p) => ['label' => $p[0], 'rate' => (float)$p[1], 'vx' => (bool)$p[2], 'need' => (bool)$p[3]], disc_presets()),
 ];
-$extraJs = '<script nonce="' . csp_nonce() . '">window.POS=' . json_encode($cfg) . ';</script><script src="assets/js/pos.js?v=20261213h"></script><script src="assets/js/billdock.js"></script><script src="assets/js/pos-nocopy.js?v=20261211"></script>';
+$extraJs = '<script nonce="' . csp_nonce() . '">window.POS=' . json_encode($cfg) . ';</script><script src="assets/js/pos.js?v=20261217n"></script><script src="assets/js/billdock.js"></script><script src="assets/js/railtoggle.js?v=rail1"></script><script src="assets/js/searchclear.js?v=sc1"></script><script src="assets/js/pos-nocopy.js?v=20261211"></script>';
 require APP_PATH . '/views/footer.php';

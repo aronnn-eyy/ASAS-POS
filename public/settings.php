@@ -13,7 +13,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $vals['service_rate'] = (string)max(0, min(100, (float)($vals['service_rate'] ?? 0)));
         $vals['low_stock'] = (string)max(0, (int)($vals['low_stock'] ?? 5));
         $vals['tax_inclusive'] = ($_POST['tax_inclusive'] ?? '1') === '1' ? '1' : '0';
-        $vals['mode'] = in_array($_POST['mode'] ?? '', ['fnb', 'retail', 'both'], true) ? $_POST['mode'] : 'both';
+        $vals['mode'] = (($_POST['mode'] ?? '') === 'retail') ? 'retail' : 'qsr';
         $st = $pdo->prepare("INSERT INTO settings (k,v) VALUES (?,?) ON DUPLICATE KEY UPDATE v=VALUES(v)");
         foreach ($vals as $k => $v) $st->execute([$k, trim((string)$v)]);
         flash('Settings saved.');
@@ -52,7 +52,7 @@ require APP_PATH . '/views/header.php';
   <label class="wide">Address<input class="in" name="address" value="<?= e($s['address'] ?? '') ?>"></label>
   <label>Phone<input class="in" name="phone" value="<?= e($s['phone'] ?? '') ?>"></label>
   <label>Currency symbol<input class="in" name="currency" value="<?= e($s['currency'] ?? '₱') ?>" maxlength="4"></label>
-  <label>Business type<select class="in" name="mode"><?php foreach (['both' => 'F&B and retail', 'fnb' => 'F&B only (dine-in, takeaway)', 'retail' => 'Retail only (walk-in, barcode)'] as $k => $v): ?><option value="<?= $k ?>" <?= ($s['mode'] ?? 'both') === $k ? 'selected' : '' ?>><?= $v ?></option><?php endforeach; ?></select></label>
+  <label>Business type<select class="in" name="mode"><?php $curMode = ($s['mode'] ?? 'qsr') === 'retail' ? 'retail' : 'qsr'; foreach (['qsr' => 'Quick service (start screen: Dine In, Take Out, Delivery, Food Panda, Grab Food)', 'retail' => 'Retail only (walk-in, barcode)'] as $k => $v): ?><option value="<?= $k ?>" <?= $curMode === $k ? 'selected' : '' ?>><?= $v ?></option><?php endforeach; ?></select></label>
   <label>Low-stock alert at<input class="in" type="number" min="0" name="low_stock" value="<?= e($s['low_stock'] ?? 5) ?>"></label>
   <label>Tax name<input class="in" name="tax_label" value="<?= e($s['tax_label'] ?? 'VAT') ?>"></label>
   <label>Tax rate (%)<input class="in" type="number" step="0.01" min="0" max="100" name="tax_rate" value="<?= e($s['tax_rate'] ?? 0) ?>"></label>
@@ -75,5 +75,19 @@ require APP_PATH . '/views/header.php';
 <?php endforeach; ?>
 </tbody></table></div>
 <div class="sheet-f"><button class="btn pri">Save discounts</button></div></form></section>
+<section class="panel" id="pwaPanel"><div class="ph"><h2>App (PWA)</h2></div>
+<p class="mut" style="margin:0 0 12px">Install ASAS POS as an app on this device. It opens full-screen with the ASAS logo as its icon and shortcuts (Register, Orders, Dashboard, Reports). These options apply to <b>this device only</b>.</p>
+<div class="held-item"><b>Install status</b><span id="pwaInstalled">Checking&hellip;</span></div>
+<div class="held-item"><b>Offline engine</b><span id="pwaSw">Checking&hellip;</span></div>
+<div class="held-item"><b>Connection</b><span id="pwaNet">Checking&hellip;</span></div>
+<div class="held-item"><b>Keep screen awake</b><button type="button" class="btn sm" id="pwaWake" aria-pressed="false">Off</button></div>
+<div class="sheet-f">
+  <button type="button" class="btn" id="pwaClear">Clear app cache</button>
+  <button type="button" class="btn" id="pwaCheck">Check for updates</button>
+  <button type="button" class="btn pri" id="pwaInstall" hidden>Install app</button>
+</div>
+<p class="mut" style="margin:12px 0 0;font-size:13px">Pages and sales are never stored on the device: the register always talks to the POS server, so prices, stock and sign-in stay current and secure. Installing needs HTTPS or <code>localhost</code>.</p>
+</section>
+<script src="assets/js/pwa-settings.js?v=pwa1"></script>
 <?php endif; ?>
 <?php require APP_PATH . '/views/footer.php';

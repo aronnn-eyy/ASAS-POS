@@ -1,0 +1,70 @@
+{
+  "id": "./",
+  "name": "ASAS POS - Point of Sale",
+  "short_name": "ASAS POS",
+  "description": "ASAS POS by ASAS Development: fast, secure point of sale for coffee shops, restaurants and retail.",
+  "lang": "en-PH",
+  "dir": "ltr",
+  "start_url": "pos.php?source=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#f7f9ff",
+  "theme_color": "#23272e",
+  "categories": ["business", "finance", "productivity"],
+  "prefer_related_applications": false,
+  "launch_handler": { "client_mode": ["focus-existing", "auto"] },
+  "icons": [
+    { "src": "assets/img/icons/icon-72.png",  "sizes": "72x72",   "type": "image/png", "purpose": "any" },
+    { "src": "assets/img/icons/icon-96.png",  "sizes": "96x96",   "type": "image/png", "purpose": "any" },
+    { "src": "assets/img/icons/icon-128.png", "sizes": "128x128", "type": "image/png", "purpose": "any" },
+    { "src": "assets/img/icons/icon-144.png", "sizes": "144x144", "type": "image/png", "purpose": "any" },
+    { "src": "assets/img/icons/icon-152.png", "sizes": "152x152", "type": "image/png", "purpose": "any" },
+    { "src": "assets/img/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/img/icons/icon-384.png", "sizes": "384x384", "type": "image/png", "purpose": "any" },
+    { "src": "assets/img/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/img/icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "assets/img/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "assets/img/icons/monochrome-512.png", "sizes": "512x512", "type": "image/png", "purpose": "monochrome" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Register",
+      "short_name": "Register",
+      "description": "Take a new order",
+      "url": "pos.php?source=shortcut",
+      "icons": [{ "src": "assets/img/icons/shortcut-96.png", "sizes": "96x96", "type": "image/png" }]
+    },
+    {
+      "name": "Orders",
+      "short_name": "Orders",
+      "description": "Find, reprint or void orders",
+      "url": "orders.php?source=shortcut",
+      "icons": [{ "src": "assets/img/icons/shortcut-96.png", "sizes": "96x96", "type": "image/png" }]
+    },
+    {
+      "name": "Dashboard",
+      "short_name": "Dashboard",
+      "description": "Today's sales at a glance",
+      "url": "index.php?source=shortcut",
+      "icons": [{ "src": "assets/img/icons/shortcut-96.png", "sizes": "96x96", "type": "image/png" }]
+    },
+    {
+      "name": "Reports",
+      "short_name": "Reports",
+      "description": "Sales reports and exports",
+      "url": "reports.php?source=shortcut",
+      "icons": [{ "src": "assets/img/icons/shortcut-96.png", "sizes": "96x96", "type": "image/png" }]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "assets/img/screenshots/sign-in-wide.png",
+      "sizes": "1682x954",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "ASAS POS PIN sign-in"
+    }
+  ]
+}

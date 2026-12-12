@@ -328,7 +328,7 @@ require APP_PATH . '/views/header.php';
 
   <!-- 6. ORDER TYPES -->
   <section class="panel eod-card<?= $isEod ? '' : ' full' ?>" id="sec-type">
-    <?= $secHead('type', 'Order types', 'Dine-in, takeaway and walk-in. Click a row to filter the transactions.', (string)$nTyp) ?>
+    <?= $secHead('type', 'Order types', 'Dine In, Take Out, Delivery, Foodpanda, GrabFood and Walk-in. Click a row to filter the transactions.', (string)$nTyp) ?>
     <?php if (!$typ): ?><p class="empty">Nothing yet.</p><?php else: ?>
     <div class="dt" data-dt="types" data-filter="0" data-ph="Search order type">
       <div class="dt-scroll"><table class="tbl dt-tbl"><thead><tr><th data-lock>Order type</th><th class="r" data-t="n">Orders</th><th class="r" data-t="n">Share</th><th class="r" data-t="n">Amount</th></tr></thead><tbody>

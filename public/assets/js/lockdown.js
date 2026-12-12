@@ -1,6 +1,7 @@
 /* Project-wide lockdown (loaded on every page):
    1) Copy, cut and paste are disabled (mouse menu, Ctrl/Cmd + C/X/V, Ctrl/Shift + Insert).
-   2) The browser Back button / Alt+Left / mouse "back" is disabled, the page stays where it is.
+   2) Zoom in / zoom out is disabled (Ctrl/Cmd + wheel, Ctrl/Cmd + + - 0, pinch, double-tap) so the POS keeps its size.
+   3) The browser Back button / Alt+Left / mouse "back" is disabled, the page stays where it is.
    Note: client-side only - a deterrent, it cannot stop DevTools or a determined user. */
 (() => {
   'use strict';
@@ -27,6 +28,23 @@
   document.addEventListener('keydown', (e) => {                              // Ctrl/Cmd + A (select all) outside typing fields
     if ((e.ctrlKey || e.metaKey) && String(e.key || '').toLowerCase() === 'a' && !isField(e.target)) stop(e);
   }, true);
+
+  /* ---- 3. Zoom (keeps the POS at its designed size, desktop and mobile) ---- */
+  const noZoomKey = (e) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    const c = e.code || '', k = e.key || '';
+    if (['Equal', 'Minus', 'Digit0', 'NumpadAdd', 'NumpadSubtract', 'Numpad0'].includes(c) || ['+', '=', '-', '_', '0'].includes(k)) stop(e);
+  };
+  document.addEventListener('keydown', noZoomKey, true);
+  window.addEventListener('wheel', (e) => { if (e.ctrlKey || e.metaKey) stop(e); }, { passive: false, capture: true });  // Ctrl + mouse wheel / trackpad pinch
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach((t) => document.addEventListener(t, (e) => e.preventDefault(), { passive: false })); // iOS Safari pinch
+  document.addEventListener('touchmove', (e) => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });          // two-finger pinch
+  let lastTap = 0;
+  document.addEventListener('touchend', (e) => {                                                                                              // double-tap zoom
+    const n = Date.now();
+    if (n - lastTap < 350 && !isField(e.target)) e.preventDefault();
+    lastTap = n;
+  }, { passive: false });
 
   /* ---- 2. Back button ---- */
   const lock = () => { try { history.pushState({ asasLock: 1 }, '', location.href); } catch (_) {} };

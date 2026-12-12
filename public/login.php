@@ -31,10 +31,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 ?><!doctype html><html lang="en" data-theme="light"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no">
 <title>Sign in · <?= e($CFG['pos_name']) ?></title>
 <link rel="icon" type="image/png" href="assets/img/mark-clear.png">
-<link rel="stylesheet" href="assets/css/app.css?v=20261212b">
+<meta name="theme-color" content="#f7f9ff">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/img/icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/img/icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="assets/img/icons/favicon-16.png">
+<meta name="application-name" content="ASAS POS">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ASAS POS">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="format-detection" content="telephone=no">
+<link rel="stylesheet" href="assets/css/app.css?v=sclear2-20261212">
 </head><body class="pin-only">
 <div class="clock-top">
   <div class="clock-card">
@@ -109,8 +120,9 @@ foreach ($board as [$ico, $nm, $cat, $sold, $left]) {
   <span class="ver"><div class="net" id="netState" data-state="online" role="status" aria-live="polite"><i aria-hidden="true"></i><b>Online</b></div><span><span class="nm"><?= e($CFG['pos_name']) ?> · </span>v<?= e($CFG['pos_version']) ?></span></span>
 </footer>
 <script src="assets/js/nocopy.js"></script>
-<script src="assets/js/lockdown.js?v=20261212b"></script>
+<script src="assets/js/lockdown.js?v=nozoom1"></script>
 <script src="assets/js/stockboard.js"></script>
 <script src="assets/js/status.js"></script>
+<script src="assets/js/pwa.js?v=pwa1"></script>
 <?php if ($mode === 'pin'): ?><script src="assets/js/pin.js"></script><?php endif; ?>
 </body></html>

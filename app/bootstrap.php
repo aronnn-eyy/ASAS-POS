@@ -60,7 +60,17 @@ function flash(?string $m = null, string $t = 'ok') {
     if ($m !== null) { $_SESSION['flash'] = [$m, $t]; return null; }
     $f = $_SESSION['flash'] ?? null; unset($_SESSION['flash']); return $f;
 }
-function type_label(string $t): string { return ['dine_in' => 'Dine-in', 'takeaway' => 'Takeaway', 'walkin' => 'Walk-in'][$t] ?? $t; }
+function order_types(): array { return ['dine_in', 'takeaway', 'walkin', 'delivery', 'foodpanda', 'grabfood']; }
+function type_label(string $t): string { return ['dine_in' => 'Dine In', 'takeaway' => 'Take Out', 'walkin' => 'Walk-in', 'delivery' => 'Delivery', 'foodpanda' => 'Foodpanda', 'grabfood' => 'GrabFood'][$t] ?? $t; }
+/* orders.order_type used to be ENUM('dine_in','takeaway','walkin'); widen it the first time Delivery / Foodpanda / GrabFood is needed. */
+function order_type_cols(): bool {
+    static $ok = null; if ($ok !== null) return $ok;
+    try {
+        $c = db()->query("SHOW COLUMNS FROM orders LIKE 'order_type'")->fetch();
+        if ($c && stripos((string)($c['Type'] ?? ''), 'enum') === 0) db()->exec("ALTER TABLE orders MODIFY order_type VARCHAR(20) NOT NULL DEFAULT 'walkin'");
+        return $ok = true;
+    } catch (Throwable $e) { return $ok = false; }
+}
 /* Discount types: code => [label, default rate %, VAT-exempt?]. Rates/VAT flag can be changed in Settings > Discounts.
    Rate 0 means "cashier types the %". Senior, PWD and NAAC default to the statutory 20% + VAT exemption. */
 function disc_presets(): array {
@@ -152,6 +162,18 @@ function print_cols(): bool {   // orders.print_count / last_printed_*: receipt 
     try {
         if (!db()->query("SHOW COLUMNS FROM orders LIKE 'print_count'")->fetch())
             db()->exec("ALTER TABLE orders ADD COLUMN print_count INT NOT NULL DEFAULT 0, ADD COLUMN last_printed_at DATETIME NULL, ADD COLUMN last_printed_by INT NULL");
+        return $ok = true;
+    } catch (Throwable $e) { return $ok = false; }
+}
+function cat_cols(): bool {   // categories.parent_id (sub-category -> main category), categories.main_label (heading over a main category's own items) and categories.for_product_id (main item that reveals a sub category), added automatically
+    static $ok = null; if ($ok !== null) return $ok;
+    try {
+        if (!db()->query("SHOW COLUMNS FROM categories LIKE 'parent_id'")->fetch())
+            db()->exec("ALTER TABLE categories ADD COLUMN parent_id INT NULL, ADD INDEX idx_cat_parent (parent_id)");
+        if (!db()->query("SHOW COLUMNS FROM categories LIKE 'main_label'")->fetch())
+            db()->exec("ALTER TABLE categories ADD COLUMN main_label VARCHAR(40) NULL");
+        if (!db()->query("SHOW COLUMNS FROM categories LIKE 'for_product_id'")->fetch())   // sub category shown only while this main item is selected on the register
+            db()->exec("ALTER TABLE categories ADD COLUMN for_product_id INT NULL");
         return $ok = true;
     } catch (Throwable $e) { return $ok = false; }
 }

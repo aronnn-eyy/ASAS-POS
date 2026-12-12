@@ -44,6 +44,7 @@ If `http://localhost/pos/` ever shows a redirect to `/pos/public/`, mod_rewrite 
 
 ## What's inside
 - **Register** (`pos.php`): product grid, category chips, search and barcode scan (Enter), dine-in / takeaway / walk-in, table picker, discounts (% or amount), tax (inclusive or exclusive), cash / card / e-wallet, change calculator, hold and resume orders, printable 80 mm receipt. Shortcuts: F2 search, F9 charge.
+- **Main / sub categories**: a main category is a chip on the register; its own items show on top under "Main Dish", and each sub category appears under them as a divider line plus tiles (e.g. Beverages > "Different flavor of coffee"); a sub category can be linked to one item (Caffe Latte, Milk Tea) so it shows only while that item is selected. Manage them under Products > Categories. Existing stores can import `database/sample-subcategories.sql` (safe to run twice) to get the sample panels.
 - **Dashboard**: today's sales, orders, average order, items sold, margin, 7-day chart, best sellers, low stock.
 - **Products**: add/edit with SKU, barcode, cost, stock tracking, emoji or photo; categories.
 - **Transaction History** (on the Register): Date Ordered, Date Transacted and payment method per sale; filter by status, date and payment type; totals per payment type; CSV export of transactions or items sold (admin/manager).
@@ -51,6 +52,15 @@ If `http://localhost/pos/` ever shows a redirect to `/pos/public/`, mod_rewrite 
 - **Reports**: date range, top products, categories, payment mix, daily sales, CSV export.
 - **Staff** (admin) and **Settings** (store info, business type F&B / retail / both, currency, tax, tables, receipt footer).
 - **Security** (admin): folder-guard status, live exposure test, photo-storage cleanup, audit log.
+
+## Install as an app (PWA)
+ASAS POS is an installable Progressive Web App. The ASAS logo is the app icon and the icon of every shortcut.
+- **Install:** open the sign-in page in Chrome / Edge / Brave and press **Install ASAS POS** (top-left), or use the browser's install icon in the address bar. On iPhone/iPad: Share > Add to Home Screen. Right-click / long-press the app icon for shortcuts: Register, Orders, Dashboard, Reports.
+- **Needs** `http://localhost/...` or **HTTPS**. A plain `http://192.168.x.x` address cannot install or run the service worker; use HTTPS for till tablets on the LAN.
+- **Offline behaviour:** app files load instantly from the device cache. Pages, prices, stock and sales always come live from the POS server and are never stored on the device (so a signed-out till shows nothing private). If the server is unreachable you get a branded offline screen that reconnects by itself, and a banner appears on signed-in pages.
+- **Updates:** a new version waits until staff press **Update** (never reloads mid-sale). When you change `public/sw.js` or any precached file, bump `VERSION` in `public/sw.js`.
+- **Settings > App (PWA)** (admin): install status, offline-engine version, connection, keep-screen-awake, clear cache, check for updates.
+- Files: `public/manifest.webmanifest`, `public/sw.js`, `public/offline.html`, `public/assets/js/{pwa,pwa-settings,offline}.js`, `public/assets/img/icons/`.
 
 ## Security layer
 **Folders and files**
